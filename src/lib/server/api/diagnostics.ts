@@ -10,14 +10,6 @@ export abstract class LiveboxDiagnosticsClient extends LiveboxSchedulerClient {
 		});
 	}
 
-	executeDiagnostics(testName: string) {
-		return this.call({
-			service: "AutoDiag",
-			method: "executeDiagnostics",
-			parameters: { testName },
-		});
-	}
-
 	async introspectService(
 		service: string,
 		method = "get",

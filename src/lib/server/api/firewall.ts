@@ -5,6 +5,7 @@ import type {
 	PingResponse,
 	PortForwardingInput,
 	PortForwardingRule,
+	UpnpConfig,
 } from "#lib/server/api/types.ts";
 import { TTL_LONG } from "./base";
 import { LiveboxSystemClient } from "./system";
@@ -29,13 +30,16 @@ export abstract class LiveboxFirewallClient extends LiveboxSystemClient {
 		});
 	}
 
-	async setPortForwarding(rule: PortForwardingInput): Promise<string> {
-		this.invalidateEntry({ service: "Firewall", method: "getPortForwarding" });
-		const id = await this.call<string>({
+	/** The Livebox stores the rule as `webui_<id>`; an id already there is replaced. */
+	async setPortForwarding(
+		rule: PortForwardingInput,
+		id = rule.description,
+	): Promise<string> {
+		const savedId = await this.call<string>({
 			service: "Firewall",
 			method: "setPortForwarding",
 			parameters: {
-				id: rule.description,
+				id,
 				description: rule.description,
 				origin: ORIGIN,
 				sourceInterface: "data",
@@ -49,7 +53,8 @@ export abstract class LiveboxFirewallClient extends LiveboxSystemClient {
 			},
 		});
 		await this.commitFirewall();
-		return id;
+		this.invalidateEntry({ service: "Firewall", method: "getPortForwarding" });
+		return savedId;
 	}
 
 	async deletePortForwarding(id: string, destinationIPAddress: string) {
@@ -140,6 +145,22 @@ export abstract class LiveboxFirewallClient extends LiveboxSystemClient {
 			method: "setRespondToPing",
 			parameters: { sourceInterface: "data", service_enable: ping },
 		});
+	}
+
+	getUpnp(): Promise<UpnpConfig> {
+		return this.cachedCall<UpnpConfig>(TTL_LONG, {
+			service: "UPnP-IGD",
+			method: "get",
+		});
+	}
+
+	async setUpnp(enabled: boolean) {
+		await this.call({
+			service: "UPnP-IGD",
+			method: "set",
+			parameters: { Enable: enabled },
+		});
+		this.invalidateEntry({ service: "UPnP-IGD", method: "get" });
 	}
 
 	private commitFirewall() {

@@ -1,6 +1,7 @@
 import { fail } from "@sveltejs/kit";
 import { z } from "zod";
 import { signedInUser } from "#lib/server/auth/guard.ts";
+import { runOperation } from "#lib/server/form-action.ts";
 import {
 	DEFAULT_LIVEBOX_URL,
 	liveboxPinnedByEnvironment,
@@ -21,13 +22,15 @@ const schema = z.object({
 	password: z.string().min(1, "Saisissez le mot de passe de la Livebox."),
 });
 
-export const load = ({ url }) => ({
+export const load = ({ locals, url }) => ({
+	reachable: Boolean(locals.api),
 	url: getSetting("livebox")?.url ?? DEFAULT_LIVEBOX_URL,
 	pinned: liveboxPinnedByEnvironment(),
 	unreachable: url.searchParams.has("unreachable"),
 });
 
 export const actions = {
+	reboot: ({ locals, request }) => runOperation(locals, "reboot", request),
 	save: async ({ locals, request }) => {
 		const user = signedInUser(locals);
 		if (!("id" in user)) return user;

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { TriangleAlertIcon } from "@lucide/svelte";
+  import { PowerIcon, TriangleAlertIcon } from "@lucide/svelte";
   import * as Card from "@zedensix/ui/card";
   import Form, { type FormField } from "@zedensix/ui/components/form";
   import { setPageTitle } from "@zedensix/ui/page-title";
+  import ConfirmAction from "#lib/components/confirm-action.svelte";
 
   let { data } = $props();
 
@@ -51,5 +52,24 @@
         messages={{ submit: "Enregistrer", loading: "Connexion à la Livebox", success: "Livebox reliée." }}
       />
     {/if}
+  </Card.Content>
+</Card.Root>
+
+<Card.Root>
+  <Card.Header>
+    <Card.Title>Redémarrage</Card.Title>
+    <Card.Description>Internet, le Wi-Fi, le téléphone et la TV sont coupés pendant quelques minutes.</Card.Description>
+  </Card.Header>
+  <Card.Content>
+    <ConfirmAction
+      action="?/reboot"
+      label="Redémarrer"
+      icon={PowerIcon}
+      title="Redémarrer la Livebox ?"
+      description="Toute la maison perd internet pendant quelques minutes, cette page comprise."
+      loading="Envoi de la demande"
+      success="La Livebox redémarre."
+      disabled={!data.reachable}
+    />
   </Card.Content>
 </Card.Root>

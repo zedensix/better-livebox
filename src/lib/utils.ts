@@ -28,6 +28,9 @@ export function formatUptime(seconds: number): string {
 	return parts.join(" ");
 }
 
+export const ipv4ToNumber = (address: string) =>
+	address.split(".").reduce((total, part) => total * 256 + Number(part), 0);
+
 export function formatPercentage(value: number, decimals = 2): string {
 	return `${value.toFixed(decimals)}%`;
 }

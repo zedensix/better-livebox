@@ -35,7 +35,7 @@ export const networkTabs: SectionTab[] = [
 	{
 		href: "/nat",
 		label: "Redirection de ports",
-		description: "Règles NAT et hôte DMZ",
+		description: "Règles NAT, UPnP et hôte DMZ",
 		icon: ArrowRightLeftIcon,
 	},
 	{
@@ -62,7 +62,7 @@ export const moreTabs: SectionTab[] = [
 	{
 		href: "/diag",
 		label: "Diagnostics",
-		description: "Lancer et lire les autodiagnostics",
+		description: "Vérifier internet, le Wi-Fi et la sécurité",
 		icon: ClipboardListIcon,
 	},
 	{
@@ -101,7 +101,7 @@ export const settingsTabs: SectionTab[] = [
 	{
 		href: "/settings/livebox",
 		label: "Livebox",
-		description: "Adresse et mot de passe administrateur de la Livebox",
+		description: "Accès administrateur et redémarrage",
 		icon: RouterIcon,
 	},
 ];

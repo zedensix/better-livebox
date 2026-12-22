@@ -14,7 +14,7 @@ const PROTOCOL_VERSIONS = [
 ];
 
 const INSTRUCTIONS =
-	"Better Livebox reads and changes an Orange Livebox router on the user's home network: connected devices, Wi-Fi, the internet connection, port forwarding and DMZ, DHCP reservations and the firewall. Changes apply to the live router at once; turning the Wi-Fi off or setting a DMZ host can cut or expose devices, so confirm those with the user first.";
+	"Better Livebox reads and changes an Orange Livebox router on the user's home network: connected devices, Wi-Fi, the internet connection, port forwarding, UPnP and DMZ, the DHCP server and the firewall. When something doesn't work, start with run_diagnostics. Changes apply to the live router at once; restarting it, turning the Wi-Fi off, changing its name or password, blocking a device, changing the DHCP range or setting a DMZ host can cut or expose devices, so confirm those with the user first.";
 
 const record = (value: unknown): Record<string, unknown> =>
 	value && typeof value === "object" && !Array.isArray(value)

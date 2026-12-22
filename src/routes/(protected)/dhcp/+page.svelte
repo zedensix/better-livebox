@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import { ClockIcon, NetworkIcon, PinIcon, PlusIcon, RouterIcon, TrashIcon } from "@lucide/svelte";
+  import { ClockIcon, NetworkIcon, PenIcon, PinIcon, PlusIcon, RouterIcon, TrashIcon } from "@lucide/svelte";
   import EmptyState from "@zedensix/ui/blocks/empty-state";
   import ResponsiveSheet from "@zedensix/ui/blocks/responsive-sheet";
   import StatCard from "@zedensix/ui/blocks/stat-card";
@@ -14,10 +14,25 @@
   let { data } = $props();
 
   let adding = $state(false);
+  let editing = $state(false);
 
   setPageTitle("DHCP", "/network", [
     { label: "Réserver une adresse", icon: PlusIcon, onSelect: () => (adding = true), primary: true },
+    { label: "Régler le DHCP", icon: PenIcon, onSelect: () => (editing = true) },
   ]);
+
+  const serverFields: FormField[] = [
+    {
+      name: "enabled",
+      type: "switch",
+      label: "Serveur DHCP",
+      description: "Coupé, les nouveaux appareils n'ont plus d'adresse, sauf si un autre serveur en donne.",
+      span: "full",
+    },
+    { name: "minAddress", label: "Première adresse", required: true },
+    { name: "maxAddress", label: "Dernière adresse", required: true },
+    { name: "leaseHours", type: "number", label: "Durée des baux (heures)", min: "1", max: "720", span: "full" },
+  ];
 
   const fields: FormField[] = $derived([
     {
@@ -90,6 +105,24 @@
     {/each}
   </Card.Content>
 </Card.Root>
+
+<ResponsiveSheet bind:open={editing} title="Régler le DHCP" wide>
+  <Form
+    fields={serverFields}
+    action="?/save"
+    columns={2}
+    values={{
+      enabled: data.lan.DHCPEnable,
+      minAddress: data.lan.DHCPMinAddress,
+      maxAddress: data.lan.DHCPMaxAddress,
+      leaseHours: String(Math.max(1, Math.round(data.lan.LeaseTime / 3600))),
+    }}
+    messages={{ submit: "Enregistrer", loading: "Mise à jour du DHCP", success: "DHCP mis à jour." }}
+    onsuccess={() => {
+      editing = false;
+    }}
+  />
+</ResponsiveSheet>
 
 <ResponsiveSheet bind:open={adding} title="Réserver une adresse">
   <Form

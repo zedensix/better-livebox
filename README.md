@@ -5,22 +5,23 @@ A modern web UI for managing your Orange Livebox router — built as a self-host
 This is an independent project, not affiliated with Orange.
 
 > [!WARNING]
-> Some router changes haven't been tried on a real Livebox yet: port forwarding, DMZ, static leases, the firewall level and the ping answer. Single sign-on and sign-in by email haven't been tested against a real provider or SMTP server either. Check the result on the router after using them.
+> Some router changes haven't been tried on a real Livebox yet: port forwarding, UPnP, DMZ, the DHCP range, static leases, the firewall level, the ping answer, Wi-Fi settings, device blocking and the restart. Single sign-on and sign-in by email haven't been tested against a real provider or SMTP server either. Check the result on the router after using them.
 
 ## Features
 
-- **Dashboard** — active device count, WiFi status, RAM usage, LAN address at a glance
-- **Devices** — full device list with last-connection sort, SSID mapping, per-device detail, and a network map view
-- **WiFi** — enable/disable, guest network, WPS pairing, auto channel selection
-- **Internet** — link type, connection state, public IPv4/IPv6, delegated prefix, gateways and DNS servers
-- **Port forwarding** — add and delete NAT rules, set or remove the DMZ host
-- **DHCP** — LAN address and DHCP range, static leases (IP reservations)
-- **Firewall** — IPv4/IPv6 protection level and ping answer
-- **Diagnostics** — run and inspect AutoDiag test results
-- **Speed test** — in-browser connection speed test
-- **REST API + OpenAPI** — documented endpoints at `/api/docs`, spec at `/api/openapi.json`
-- **MCP server** — `/mcp`, for Claude and other AI apps
-- **Installable** — a PWA with a phone layout (bottom tab bar) and dark mode
+- **Dashboard**: active device count, WiFi status, RAM usage, LAN address at a glance
+- **Devices**: full device list with last-connection sort, SSID mapping, per-device detail, internet access blocking, and a network map view
+- **WiFi**: enable/disable, name, password and channel per band, guest network with a timer, WPS pairing, auto channel selection
+- **Internet**: link type, connection state, public IPv4/IPv6, delegated prefix, gateways and DNS servers
+- **Port forwarding**: add, edit and delete NAT rules, turn UPnP on or off, set or remove the DMZ host
+- **DHCP**: server on or off, address range and lease time, static leases (IP reservations)
+- **Firewall**: IPv4/IPv6 protection level and ping answer
+- **Diagnostics**: checks the internet link, DNS, latency, Wi-Fi, DHCP, exposure and router health, with advice
+- **Restart**: from the Livebox settings page
+- **Speed test**: in-browser connection speed test
+- **REST API + OpenAPI**: documented endpoints at `/api/docs`, spec at `/api/openapi.json`
+- **MCP server**: `/mcp`, for Claude and other AI apps
+- **Installable**: a PWA with a phone layout (bottom tab bar) and dark mode
 
 ## Stack
 
@@ -100,7 +101,7 @@ Every endpoint is documented at `/api/docs`, from the OpenAPI 3.1 spec at `/api/
 
 Add `https://<your host>/mcp` as a custom connector in Claude (or any MCP client). The client signs in with OAuth (authorization code + PKCE, identified by its client metadata document), and you approve it on a consent page. AI clients only accept MCP servers over HTTPS, so put the app behind a TLS proxy for this. Connected assistants are listed on the **Applications** page, where you can revoke them.
 
-The tools are the same operations as the REST API. Reboot and factory reset are deliberately not exposed.
+The tools are the same operations as the REST API. Restarting is available to applications with write access and marked destructive, so clients can ask first; factory reset is deliberately not exposed. Wi-Fi passwords can be set but are never returned.
 
 ## Development
 

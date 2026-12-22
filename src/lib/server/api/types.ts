@@ -27,7 +27,7 @@ export interface DeviceService {
 
 export type DiagInfo = {
 	DiagExecType: string;
-	DiagnosticState: string;
+	DiagnosticsState: string;
 	Diagnostics: string;
 	Results: string;
 };
@@ -200,8 +200,40 @@ export type RebootInfo = {
 
 export type GuestWifiStatus = {
 	Enable: boolean;
-	SSID: string;
-	KeyPassphrase: string;
+	WifiGuestKeyConfig: boolean;
+	Status: "Disabled" | "Enabled";
+	ActivationTimeout: number;
+	StartTime: string;
+	ValidTime: string;
+};
+
+export type WlanMibs = {
+	base: Record<string, { Enable: boolean; LLIntf?: Record<string, unknown> }>;
+	wlanradio: Record<
+		string,
+		{
+			OperatingFrequencyBand?: string;
+			Channel: number;
+			AutoChannelEnable: boolean;
+			PossibleChannels?: string;
+		}
+	>;
+	wlanvap: Record<
+		string,
+		{ SSID: string; Security?: { ModeEnabled?: string } }
+	>;
+};
+
+export type WifiNetwork = {
+	id: string;
+	radio: string;
+	band: string;
+	ssid: string;
+	enabled: boolean;
+	security: string | null;
+	channel: number;
+	autoChannel: boolean;
+	possibleChannels: number[];
 };
 
 export type DeviceSchedule = {
@@ -218,6 +250,8 @@ export type DeviceSchedule = {
 	device: string;
 	target: string[];
 };
+
+export type UpnpConfig = { Enable: boolean; FriendlyName: string };
 
 export type FirewallConfig = {
 	ExcludedOriginsPCP: string;

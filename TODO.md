@@ -15,14 +15,12 @@ box while it's being worked on, and delete the entry once it's done.
 
 ## Medium
 
-- [ ] None of the router writes has run against a real Livebox yet: adding and
-  deleting a port forwarding rule, setting and removing the DMZ, adding and
-  deleting a static lease, the firewall level and the ping answer. The
-  parameters follow known sysbus usage; try each once from the UI.
-- [ ] Blocking a device's network access (Scheduler `overrideSchedule`) is a
-  disabled "WIP" button: finish it, then add it to the operation registry so
-  the API and MCP get it too.
-
+- [ ] None of the router writes has run against a real Livebox yet: adding,
+  editing and deleting a port forwarding rule, UPnP, setting and removing the
+  DMZ, the DHCP range, adding and deleting a static lease, the firewall level,
+  the ping answer, the Wi-Fi switch, name, password and channel, the guest
+  network and its timer, WPS, blocking a device and the restart. The parameters
+  follow the Livebox 7 API docs and LiveboxMonitor; try each once from the UI.
 - [ ] Single sign-on, the email link and the email code haven't run against a
   real OpenID provider or SMTP server yet: try Pangolin or Authentik, and an
   SMTP account, once each.

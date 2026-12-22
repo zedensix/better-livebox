@@ -3,8 +3,12 @@ import {
 	GENERIC_DEVICE_TYPES,
 	guessDeviceType,
 } from "#lib/constants/device-types.ts";
+import { protocolOf } from "#lib/nat.ts";
 import type { Scope } from "#lib/oauth.ts";
 import type { LiveboxClient } from "#lib/server/api/index.ts";
+import type { PortForwardingRule } from "#lib/server/api/types.ts";
+import { runDiagnostics } from "#lib/server/diagnostics.ts";
+import { ipv4ToNumber } from "#lib/utils.ts";
 
 // One list of operations feeds the REST API (/api/v1), its OpenAPI spec and the MCP tools.
 
@@ -30,6 +34,26 @@ const port = z
 	.regex(/^\d{1,5}(-\d{1,5})?$/)
 	.describe("A port, or a range like 8000-8010");
 const level = z.enum(["Low", "Medium", "High", "Custom"]);
+const ssid = z
+	.string()
+	.min(1)
+	.refine((value) => Buffer.byteLength(value) <= 32, "32 octets au plus.")
+	.describe("Network name, 32 bytes at most");
+const wifiPassword = z
+	.string()
+	.regex(/^[\x20-\x7e]{8,63}$/, "De 8 à 63 caractères sans accent.")
+	.describe("8 to 63 plain ASCII characters");
+const ruleName = /^[\w .-]+$/;
+const ruleFields = {
+	protocol: z.enum(["tcp", "udp", "both"]),
+	externalPort: port,
+	internalPort: port,
+	destinationIPAddress: ipv4,
+	sourcePrefix: z
+		.string()
+		.optional()
+		.describe("Only allow this source IP or prefix; empty for any"),
+};
 
 function op<Input extends z.ZodObject>(
 	definition: Omit<Operation, "input" | "run"> & {
@@ -45,6 +69,16 @@ const findRule = async (client: LiveboxClient, id: string) => {
 	if (!rule) throw new OperationError(404, `No port forwarding rule ${id}.`);
 	return rule;
 };
+
+const toRuleInput = (rule: PortForwardingRule) => ({
+	description: rule.Description,
+	protocol: protocolOf(rule.Protocol),
+	externalPort: rule.ExternalPort,
+	internalPort: rule.InternalPort,
+	destinationIPAddress: rule.DestinationIPAddress,
+	sourcePrefix: rule.SourcePrefix,
+	enabled: rule.Enable,
+});
 
 export class OperationError extends Error {
 	constructor(
@@ -119,10 +153,30 @@ export const operations: Operation[] = [
 		method: "GET",
 		path: "/devices/{mac}",
 		summary: "Get a device",
-		description: "Everything the Livebox knows about one device.",
+		description:
+			"Everything the Livebox knows about one device, and whether its internet access is blocked.",
 		scope: "livebox:read",
 		input: z.object({ mac }),
-		run: (client, { mac }) => client.getDevice(mac),
+		run: async (client, { mac }) => {
+			const [device, blocked] = await Promise.all([
+				client.getDevice(mac),
+				client.isDeviceBlocked(mac.toUpperCase()),
+			]);
+			return { ...device, blocked };
+		},
+	}),
+	op({
+		name: "set_device_access",
+		method: "PUT",
+		path: "/devices/{mac}/access",
+		summary: "Block or allow a device",
+		description:
+			"Cuts a device's internet access (allowed: false) or gives it back (allowed: true). Blocking the device the caller runs on cuts the caller off.",
+		scope: "livebox:write",
+		destructive: true,
+		input: z.object({ mac, allowed: z.boolean() }),
+		run: (client, { mac, allowed }) =>
+			client.setDeviceNetworkAccess(mac.toUpperCase(), allowed),
 	}),
 	op({
 		name: "update_device",
@@ -180,15 +234,18 @@ export const operations: Operation[] = [
 		method: "GET",
 		path: "/wifi",
 		summary: "Wi-Fi state",
-		description: "Whether the main and guest Wi-Fi networks are enabled.",
+		description:
+			"Whether the main and guest Wi-Fi are enabled, and each network's id, band, name, security and channel. Passwords are never returned.",
 		scope: "livebox:read",
 		input: z.object({}),
 		run: async (client) => {
-			const [wifi, guest] = await Promise.all([
+			const [wifi, guest, networks, guestNetworks] = await Promise.all([
 				client.getWifiStatus(),
 				client.getGuestWifiStatus(),
+				client.getWifiNetworks(),
+				client.getWifiNetworks("guest"),
 			]);
-			return { wifi, guest };
+			return { wifi, guest, networks, guestNetworks };
 		},
 	}),
 	op({
@@ -207,11 +264,120 @@ export const operations: Operation[] = [
 		name: "set_guest_wifi",
 		method: "PUT",
 		path: "/wifi/guest",
-		summary: "Turn the guest Wi-Fi on or off",
-		description: "Turns the guest Wi-Fi network on or off.",
+		summary: "Change the guest Wi-Fi",
+		description:
+			"Turns the guest Wi-Fi on or off, and can set how long it stays on, its name and its password. Fields left out stay as they are.",
 		scope: "livebox:write",
-		input: z.object({ enabled: z.boolean() }),
-		run: (client, { enabled }) => client.setGuestWifiEnabled(enabled),
+		input: z.object({
+			enabled: z.boolean().optional(),
+			hours: z.coerce
+				.number()
+				.int()
+				.min(0)
+				.max(168)
+				.optional()
+				.describe("Turn off by itself after this many hours; 0 for never"),
+			ssid: ssid.optional(),
+			password: wifiPassword.optional(),
+		}),
+		run: async (client, { enabled, hours, ssid, password }) => {
+			if (ssid || password) {
+				await client.setWifiNetworks(await client.getWifiNetworks("guest"), {
+					ssid,
+					password,
+				});
+			}
+			if (enabled !== undefined) await client.setGuestWifiEnabled(enabled);
+			if (hours !== undefined && enabled !== false) {
+				await client.setGuestWifiTimer(hours);
+			}
+		},
+	}),
+	op({
+		name: "set_wifi_network",
+		method: "PATCH",
+		path: "/wifi/network",
+		summary: "Change the Wi-Fi name, password or channel",
+		description:
+			"Changes the main Wi-Fi. Without an id, the name and password apply to every band. A new name or password disconnects every wireless device until it joins again, including possibly the caller: confirm with the user first.",
+		scope: "livebox:write",
+		destructive: true,
+		input: z.object({
+			id: z
+				.string()
+				.optional()
+				.describe("One band's network id from get_wifi; needed for channel"),
+			ssid: ssid.optional(),
+			password: wifiPassword.optional(),
+			channel: z
+				.string()
+				.regex(/^(auto|\d{1,3})$/)
+				.optional()
+				.describe("auto, or one of the network's possibleChannels"),
+		}),
+		run: async (client, { id, ssid, password, channel }) => {
+			const networks = await client.getWifiNetworks();
+			const targets = id
+				? networks.filter((network) => network.id === id)
+				: networks;
+			if (!targets.length) {
+				throw new OperationError(404, `No Wi-Fi network ${id ?? ""}.`);
+			}
+			if (!ssid && !password && !channel) {
+				throw new OperationError(400, "Nothing to change.");
+			}
+			if (channel && !id) {
+				throw new OperationError(400, "A channel needs a network id.");
+			}
+			const possible = targets[0]?.possibleChannels ?? [];
+			if (
+				channel &&
+				channel !== "auto" &&
+				possible.length &&
+				!possible.includes(Number(channel))
+			) {
+				throw new OperationError(
+					400,
+					`Le canal ${channel} n'est pas possible ici : ${possible.join(", ")}.`,
+				);
+			}
+			const sameName = (names: string[]) => new Set(names).size === 1;
+			const before = sameName(networks.map((network) => network.ssid));
+			const after = sameName(
+				networks.map((network) =>
+					ssid && targets.includes(network) ? ssid : network.ssid,
+				),
+			);
+			if (before !== after) await client.setSameNameOnEveryBand(after);
+			await client.setWifiNetworks(targets, {
+				ssid,
+				password,
+				channel:
+					channel === "auto" ? "auto" : channel ? Number(channel) : undefined,
+			});
+		},
+	}),
+	op({
+		name: "start_wps_pairing",
+		method: "POST",
+		path: "/wifi/wps",
+		summary: "Start WPS pairing",
+		description:
+			"Lets a device join the Wi-Fi without the password for about two minutes, like the button on the Livebox.",
+		scope: "livebox:write",
+		input: z.object({}),
+		run: (client) => client.startWpsPairing(),
+	}),
+	op({
+		name: "optimize_wifi_channels",
+		method: "POST",
+		path: "/wifi/channels/optimize",
+		summary: "Pick the best Wi-Fi channels",
+		description:
+			"Makes the Livebox scan and move to the least crowded channels. The Wi-Fi can drop for a few seconds.",
+		scope: "livebox:write",
+		input: z.object({}),
+		run: (client) => client.startAutoChannelSelection(),
 	}),
 	op({
 		name: "get_wan",
@@ -244,22 +410,63 @@ export const operations: Operation[] = [
 			"Forwards an external port to a LAN device. The description becomes the rule's id; reusing one replaces that rule.",
 		scope: "livebox:write",
 		input: z.object({
-			description: z
-				.string()
-				.min(1)
-				.max(64)
-				.regex(/^[\w .-]+$/),
-			protocol: z.enum(["tcp", "udp", "both"]),
-			externalPort: port,
-			internalPort: port,
-			destinationIPAddress: ipv4,
-			sourcePrefix: z
-				.string()
-				.optional()
-				.describe("Only allow this source IP or prefix; empty for any"),
+			description: z.string().min(1).max(64).regex(ruleName),
+			...ruleFields,
 			enabled: z.boolean().default(true),
 		}),
 		run: async (client, rule) => ({ id: await client.setPortForwarding(rule) }),
+	}),
+	op({
+		name: "update_port_forwarding",
+		method: "PUT",
+		path: "/nat/rules/{id}",
+		summary: "Edit a port forwarding rule",
+		description:
+			"Replaces a rule: send every field, an omitted sourcePrefix means any source. Set enabled to false to keep a rule without applying it. Renaming a rule changes its id. Only rules made by hand (Origin webui) can be edited.",
+		scope: "livebox:write",
+		input: z.object({
+			id: z.string().min(1),
+			description: z.string().min(1).max(64),
+			...ruleFields,
+			enabled: z.boolean(),
+		}),
+		run: async (client, { id, ...rule }) => {
+			const current = await findRule(client, id);
+			if (current.Origin !== "webui") {
+				throw new OperationError(
+					409,
+					`La règle ${id} appartient à ${current.Origin} : elle ne se modifie pas ici.`,
+				);
+			}
+			if (rule.description === current.Description) {
+				return {
+					id: await client.setPortForwarding(rule, id.replace(/^webui_/, "")),
+				};
+			}
+			if (!ruleName.test(rule.description)) {
+				throw new OperationError(
+					400,
+					"Le nom d'une règle prend des lettres sans accent, des chiffres, des espaces, des points et des tirets.",
+				);
+			}
+			const rules = Object.values(await client.getPortForwarding());
+			if (rules.some((other) => other.Description === rule.description)) {
+				throw new OperationError(
+					409,
+					`Une règle ${rule.description} existe déjà.`,
+				);
+			}
+			await client.deletePortForwarding(id, current.DestinationIPAddress);
+			try {
+				return { id: await client.setPortForwarding(rule) };
+			} catch (error) {
+				await client.setPortForwarding(
+					toRuleInput(current),
+					id.replace(/^webui_/, ""),
+				);
+				throw error;
+			}
+		},
 	}),
 	op({
 		name: "delete_port_forwarding",
@@ -309,6 +516,28 @@ export const operations: Operation[] = [
 		run: (client) => client.deleteDMZ(),
 	}),
 	op({
+		name: "get_upnp",
+		method: "GET",
+		path: "/nat/upnp",
+		summary: "UPnP state",
+		description:
+			"Whether devices on the LAN may open ports on the Livebox by themselves (UPnP).",
+		scope: "livebox:read",
+		input: z.object({}),
+		run: async (client) => ({ enabled: (await client.getUpnp()).Enable }),
+	}),
+	op({
+		name: "set_upnp",
+		method: "PUT",
+		path: "/nat/upnp",
+		summary: "Turn UPnP on or off",
+		description:
+			"Lets devices on the LAN open ports by themselves, or stops them. Turning it off can break game consoles and calls.",
+		scope: "livebox:write",
+		input: z.object({ enabled: z.boolean() }),
+		run: (client, { enabled }) => client.setUpnp(enabled),
+	}),
+	op({
 		name: "get_dhcp",
 		method: "GET",
 		path: "/dhcp",
@@ -323,6 +552,53 @@ export const operations: Operation[] = [
 				client.getStaticLeases(),
 			]);
 			return { lan, staticLeases };
+		},
+	}),
+	op({
+		name: "set_dhcp",
+		method: "PUT",
+		path: "/dhcp",
+		summary: "Change the DHCP server",
+		description:
+			"Turns the DHCP server on or off and sets the range of addresses it hands out. Without DHCP, new devices get no address unless another server gives one. The Livebox's own address doesn't change.",
+		scope: "livebox:write",
+		destructive: true,
+		input: z.object({
+			enabled: z.boolean(),
+			minAddress: ipv4,
+			maxAddress: ipv4,
+			leaseHours: z.coerce.number().int().min(1).max(720).optional(),
+		}),
+		run: async (client, { enabled, minAddress, maxAddress, leaseHours }) => {
+			const lan = await client.getLANConfig();
+			const mask = ipv4ToNumber(lan.Netmask);
+			const router = ipv4ToNumber(lan.Address);
+			const [first, last] = [minAddress, maxAddress].map(ipv4ToNumber) as [
+				number,
+				number,
+			];
+			const network = (router & mask) >>> 0;
+			const broadcast = (network | ~mask) >>> 0;
+			if (first <= network || last >= broadcast || first > last) {
+				throw new OperationError(
+					400,
+					`La plage doit être croissante et rester dans ${lan.Address}/${lan.Netmask}.`,
+				);
+			}
+			if (router >= first && router <= last) {
+				throw new OperationError(
+					400,
+					`La plage ne peut pas contenir la Livebox elle-même (${lan.Address}).`,
+				);
+			}
+			await client.setLanConfig({
+				address: lan.Address,
+				netmask: lan.Netmask,
+				dhcpEnabled: enabled,
+				dhcpMinAddress: minAddress,
+				dhcpMaxAddress: maxAddress,
+				leaseTime: leaseHours ? leaseHours * 3600 : lan.LeaseTime,
+			});
 		},
 	}),
 	op({
@@ -403,6 +679,29 @@ export const operations: Operation[] = [
 		scope: "livebox:read",
 		input: z.object({}),
 		run: (client) => client.getDiagnosticInfo(),
+	}),
+	op({
+		name: "run_diagnostics",
+		method: "GET",
+		path: "/diagnostics/checks",
+		summary: "Check the network",
+		description:
+			"Checks the internet link, addresses, DNS, latency, Wi-Fi, DHCP, exposure to the internet and the router's health, each with a status (ok, warning, error, unknown), a detail and advice in French. Start here when something doesn't work.",
+		scope: "livebox:read",
+		input: z.object({}),
+		run: runDiagnostics,
+	}),
+	op({
+		name: "reboot",
+		method: "POST",
+		path: "/reboot",
+		summary: "Restart the Livebox",
+		description:
+			"Restarts the router: internet, Wi-Fi, phone and TV are cut for several minutes, the caller included. Always confirm with the user first.",
+		scope: "livebox:write",
+		destructive: true,
+		input: z.object({}),
+		run: (client) => client.reboot(),
 	}),
 ];
 

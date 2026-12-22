@@ -1,14 +1,16 @@
 import { runOperation } from "#lib/server/form-action.ts";
 
 export const load = async ({ locals, params }) => {
-	const [device, staticLeases, rules] = await Promise.all([
+	const mac = params.id.toUpperCase();
+	const [device, staticLeases, rules, blocked] = await Promise.all([
 		locals.api.getDevice(params.id),
 		locals.api.getStaticLeases(),
 		locals.api.getPortForwarding(),
+		locals.api.isDeviceBlocked(mac).catch(() => null),
 	]);
-	const mac = params.id.toUpperCase();
 	return {
 		device,
+		blocked,
 		reservedIp:
 			staticLeases.find((lease) => lease.MACAddress.toUpperCase() === mac)
 				?.IPAddress ?? null,
@@ -22,6 +24,11 @@ export const load = async ({ locals, params }) => {
 export const actions = {
 	updateDevice: ({ locals, request, params }) =>
 		runOperation(locals, "update_device", request, {
+			values: { mac: params.id },
+		}),
+	setAccess: ({ locals, request, params }) =>
+		runOperation(locals, "set_device_access", request, {
+			booleans: ["allowed"],
 			values: { mac: params.id },
 		}),
 	reserveIp: ({ locals, request, params }) =>

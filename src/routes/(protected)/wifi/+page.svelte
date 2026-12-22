@@ -1,200 +1,178 @@
 <script lang="ts">
-  import { setPageTitle } from "@zedensix/ui/page-title";
+  import { enhance } from "$app/forms";
+  import { LinkIcon, PenIcon, RadioTowerIcon, WifiIcon, WifiOffIcon } from "@lucide/svelte";
+  import ResponsiveSheet from "@zedensix/ui/blocks/responsive-sheet";
+  import { Button } from "@zedensix/ui/button";
   import * as Card from "@zedensix/ui/card";
-  import { Badge } from "@zedensix/ui/badge";
-  import { WifiIcon, WifiOffIcon } from "@lucide/svelte";
+  import Form, { type FormField } from "@zedensix/ui/components/form";
+  import StatusBadge from "@zedensix/ui/components/status-badge";
+  import { setPageTitle } from "@zedensix/ui/page-title";
+  import { enhanceToast } from "@zedensix/ui/toast";
+  import ConfirmAction from "#lib/components/confirm-action.svelte";
+
+  let { data } = $props();
+
+  let editing = $state(false);
+  let editedId = $state<string>();
+  const edited = $derived(data.networks.find((network) => network.id === editedId));
 
   setPageTitle("Réseau Wi-Fi");
 
-  const { data } = $props();
-
-  function getStatusColor(enabled: boolean): "default" | "secondary" {
-    return enabled ? "default" : "secondary";
+  function edit(id?: string) {
+    editedId = id;
+    editing = true;
   }
 
-  function getStatusText(enabled: boolean): string {
-    return enabled ? "Activé" : "Désactivé";
-  }
+  const passwordField: FormField = {
+    name: "password",
+    type: "password",
+    label: "Nouveau mot de passe",
+    description: "De 8 à 63 caractères sans accent. Vide pour garder l'actuel.",
+    autocomplete: "off",
+    maxlength: 63,
+  };
 
-  function getModeText(mode: string): string {
-    const modes: Record<string, string> = {
-      Enrollee: "Inscrit",
-      Idle: "Inactif",
-      NoBackhaul: "Pas de liaison montante",
-      None: "Aucun",
-      Disabled: "Désactivé",
-    };
-    return modes[mode] || mode;
-  }
+  const networkFields: FormField[] = $derived([
+    { name: "ssid", label: "Nom du réseau", required: true, maxlength: 32 },
+    passwordField,
+    ...(edited
+      ? [
+          {
+            name: "channel",
+            type: "select" as const,
+            label: "Canal",
+            options: [
+              { value: "auto", label: "Automatique" },
+              ...edited.possibleChannels.map((channel) => ({ value: String(channel), label: `Canal ${channel}` })),
+            ],
+          },
+        ]
+      : []),
+  ]);
+
+  const guestFields: FormField[] = [
+    {
+      name: "enabled",
+      type: "switch",
+      label: "Réseau invité",
+      description: "Un accès à internet, séparé de vos appareils.",
+      span: "full",
+    },
+    { name: "ssid", label: "Nom du réseau", maxlength: 32 },
+    passwordField,
+    {
+      name: "hours",
+      type: "select",
+      label: "Coupure automatique",
+      options: [
+        { value: "0", label: "Jamais" },
+        { value: "2", label: "Après 2 heures" },
+        { value: "12", label: "Après 12 heures" },
+        { value: "24", label: "Après 24 heures" },
+        { value: "72", label: "Après 3 jours" },
+      ],
+    },
+  ];
 </script>
 
-<div class="space-y-6">
-  <div>
-    <h1 class="text-3xl font-bold mb-2">Réseau Wi-Fi</h1>
-    <p class="text-muted-foreground">
-      Configuration et statut de votre réseau Wi-Fi
-    </p>
-  </div>
+<Card.Root>
+  <Card.Header>
+    <Card.Title class="flex items-center gap-2">
+      Wi-Fi
+      <StatusBadge
+        status={data.wifi.Enable ? "on" : "off"}
+        tones={{ on: "positive", off: "neutral" }}
+        labels={{ on: "Activé", off: "Coupé" }}
+      />
+    </Card.Title>
+    <Card.Description>
+      {data.wifi.SchedulingEnabled ? "La planification horaire est active." : "Aucune planification horaire."}
+    </Card.Description>
+  </Card.Header>
+  <Card.Content>
+    <div class="flex flex-wrap gap-2">
+      {#if data.wifi.Enable}
+        <form method="POST" action="?/wps" use:enhance={enhanceToast({ loading: "Ouverture de l'appairage", success: "Appuyez sur WPS sur l'appareil à connecter." })}>
+          <Button type="submit" variant="outline"><LinkIcon />Appairer en WPS</Button>
+        </form>
+        <form method="POST" action="?/channels" use:enhance={enhanceToast({ loading: "Recherche des canaux", success: "La Livebox choisit les meilleurs canaux." })}>
+          <Button type="submit" variant="outline"><RadioTowerIcon />Optimiser les canaux</Button>
+        </form>
+        <ConfirmAction
+          action="?/toggle"
+          label="Couper le Wi-Fi"
+          icon={WifiOffIcon}
+          title="Couper le Wi-Fi ?"
+          description="Tous les appareils sans fil sont déconnectés. Si vous êtes en Wi-Fi, il faudra un câble ou le bouton de la Livebox pour le rallumer."
+          loading="Coupure du Wi-Fi"
+          success="Wi-Fi coupé."
+        />
+      {:else}
+        <form method="POST" action="?/toggle" use:enhance={enhanceToast({ loading: "Activation du Wi-Fi", success: "Wi-Fi activé." })}>
+          <input type="hidden" name="enabled" value="true" />
+          <Button type="submit"><WifiIcon />Activer le Wi-Fi</Button>
+        </form>
+      {/if}
+    </div>
+  </Card.Content>
+</Card.Root>
 
-  <div class="grid gap-6 md:grid-cols-2">
-    <!-- Statut Principal -->
-    <Card.Root>
-      <Card.Header>
-        <Card.Title class="flex items-center gap-2">
-          {#if data.wifiStatus.Status}
-            <WifiIcon class="h-5 w-5 text-green-500" />
-          {:else}
-            <WifiOffIcon class="h-5 w-5 text-red-500" />
-          {/if}
-          Statut Principal
-        </Card.Title>
-      </Card.Header>
-      <Card.Content class="space-y-4">
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Wi-Fi</span>
-          <Badge variant={getStatusColor(data.wifiStatus.Enable)}>
-            {getStatusText(data.wifiStatus.Enable)}
-          </Badge>
+<Card.Root>
+  <Card.Header>
+    <Card.Title>Réseaux</Card.Title>
+    <Card.Description>Changer un nom ou un mot de passe déconnecte les appareils concernés.</Card.Description>
+    <Card.Action>
+      <Button variant="outline" onclick={() => edit()}><PenIcon />Toutes les bandes</Button>
+    </Card.Action>
+  </Card.Header>
+  <Card.Content class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+    {#each data.networks as network (network.id)}
+      <div class="flex items-center gap-3 rounded-lg border p-3">
+        <WifiIcon class="text-muted-foreground size-5 shrink-0" />
+        <div class="grid min-w-0 flex-1 gap-0.5">
+          <span class="truncate font-medium">{network.ssid}</span>
+          <span class="text-muted-foreground text-sm">
+            {network.band} · canal {network.channel}{network.autoChannel ? " (auto)" : ""}{network.security ? ` · ${network.security}` : ""}{network.enabled ? "" : " · coupé"}
+          </span>
         </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Statut</span>
-          <Badge variant={getStatusColor(data.wifiStatus.Status)}>
-            {getStatusText(data.wifiStatus.Status)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Wi-Fi Local</span>
-          <Badge variant={getStatusColor(!data.wifiStatus.DisableLocalWiFi)}>
-            {getStatusText(!data.wifiStatus.DisableLocalWiFi)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">État actuel</span>
-          <span class="text-sm font-medium"
-            >{getModeText(data.wifiStatus.CurrentState)}</span
-          >
-        </div>
-      </Card.Content>
-    </Card.Root>
+        <Button variant="ghost" size="icon" aria-label="Modifier {network.ssid} en {network.band}" onclick={() => edit(network.id)}>
+          <PenIcon />
+        </Button>
+      </div>
+    {/each}
+  </Card.Content>
+</Card.Root>
 
-    <!-- Configuration -->
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Configuration</Card.Title>
-      </Card.Header>
-      <Card.Content class="space-y-4">
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Mode configuration</span>
-          <Badge variant={getStatusColor(data.wifiStatus.ConfigurationMode)}>
-            {getStatusText(data.wifiStatus.ConfigurationMode)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">WPS</span>
-          <Badge variant={getStatusColor(data.wifiStatus.WPSEnable)}>
-            {getStatusText(data.wifiStatus.WPSEnable)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Mode WPS</span>
-          <span class="text-sm font-medium"
-            >{getModeText(data.wifiStatus.WPSMode)}</span
-          >
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Statut d'appairage</span>
-          <span class="text-sm font-medium"
-            >{getModeText(data.wifiStatus.PairingStatus)}</span
-          >
-        </div>
-      </Card.Content>
-    </Card.Root>
+<Card.Root>
+  <Card.Header>
+    <Card.Title>Wi-Fi invité</Card.Title>
+  </Card.Header>
+  <Card.Content>
+    <Form
+      fields={guestFields}
+      action="?/guest"
+      columns={2}
+      values={{
+        enabled: data.guest.Enable,
+        ssid: data.guestNetworks[0]?.ssid ?? "",
+        hours: "0",
+      }}
+      messages={{ submit: "Enregistrer", loading: "Mise à jour du Wi-Fi invité", success: "Wi-Fi invité mis à jour." }}
+    />
+  </Card.Content>
+</Card.Root>
 
-    <!-- Planification -->
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Planification</Card.Title>
-      </Card.Header>
-      <Card.Content class="space-y-4">
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Planificateur</span>
-          <Badge variant={getStatusColor(data.wifiStatus.Scheduler)}>
-            {getStatusText(data.wifiStatus.Scheduler)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground"
-            >Planification activée</span
-          >
-          <Badge variant={getStatusColor(data.wifiStatus.SchedulingEnabled)}>
-            {getStatusText(data.wifiStatus.SchedulingEnabled)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Remplacement</span>
-          <Badge variant={getStatusColor(data.wifiStatus.SchedulingOverride)}>
-            {getStatusText(data.wifiStatus.SchedulingOverride)}
-          </Badge>
-        </div>
-        {#if data.wifiStatus.SchedulingActivationTimeSlots}
-          <div class="space-y-1">
-            <span class="text-sm text-muted-foreground">Créneaux horaires</span>
-            <p class="text-sm font-medium">
-              {data.wifiStatus.SchedulingActivationTimeSlots}
-            </p>
-          </div>
-        {/if}
-      </Card.Content>
-    </Card.Root>
-
-    <!-- Fonctionnalités avancées -->
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Fonctionnalités avancées</Card.Title>
-      </Card.Header>
-      <Card.Content class="space-y-4">
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Autorisation 6GHz</span>
-          <Badge
-            variant={getStatusColor(
-              data.wifiStatus.RegulatoryAuthorization6GHz,
-            )}
-          >
-            {getStatusText(data.wifiStatus.RegulatoryAuthorization6GHz)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">VAPs activés</span>
-          <Badge variant={getStatusColor(data.wifiStatus.VAPsEnabled)}>
-            {getStatusText(data.wifiStatus.VAPsEnabled)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Sélection auto canal</span
-          >
-          <Badge
-            variant={getStatusColor(
-              data.wifiStatus.TriggerAutoChannelSelection,
-            )}
-          >
-            {getStatusText(data.wifiStatus.TriggerAutoChannelSelection)}
-          </Badge>
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground"
-            >Liaison montante actuelle</span
-          >
-          <span class="text-sm font-medium"
-            >{getModeText(data.wifiStatus.CurrentBackhaul)}</span
-          >
-        </div>
-        <div class="flex justify-between items-center">
-          <span class="text-sm text-muted-foreground">Mode Add-On</span>
-          <span class="text-sm font-medium"
-            >{getModeText(data.wifiStatus.AddOnModeState)}</span
-          >
-        </div>
-      </Card.Content>
-    </Card.Root>
-  </div>
-</div>
+<ResponsiveSheet bind:open={editing} title={edited ? `${edited.ssid} en ${edited.band}` : "Toutes les bandes"}>
+  <Form
+    fields={networkFields}
+    action={edited ? `?/network&id=${encodeURIComponent(edited.id)}` : "?/network"}
+    values={{
+      ssid: (edited ?? data.networks[0])?.ssid ?? "",
+      ...(edited ? { channel: edited.autoChannel ? "auto" : String(edited.channel) } : {}),
+    }}
+    messages={{ submit: "Enregistrer", loading: "Mise à jour du Wi-Fi", success: "Wi-Fi mis à jour." }}
+    onsuccess={() => {
+      editing = false;
+    }}
+  />
+</ResponsiveSheet>

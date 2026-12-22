@@ -24,6 +24,8 @@ export const load = async ({ locals }) => {
 };
 
 export const actions = {
+	save: ({ locals, request }) =>
+		runOperation(locals, "set_dhcp", request, { booleans: ["enabled"] }),
 	add: ({ locals, request }) =>
 		runOperation(locals, "add_static_lease", request),
 	delete: ({ locals, request }) =>

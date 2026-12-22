@@ -1,17 +1,19 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { refreshAll } from "$app/navigation";
-  import { ArrowRightLeftIcon, PenIcon, PinIcon, PinOffIcon } from "@lucide/svelte";
+  import { ArrowRightLeftIcon, BanIcon, CircleCheckIcon, PenIcon, PinIcon, PinOffIcon } from "@lucide/svelte";
   import ResponsiveSheet from "@zedensix/ui/blocks/responsive-sheet";
   import { Button } from "@zedensix/ui/button";
   import Form, { type FormField } from "@zedensix/ui/components/form";
   import * as Card from "@zedensix/ui/card";
   import { setPageTitle } from "@zedensix/ui/page-title";
   import { enhanceToast } from "@zedensix/ui/toast";
+  import ConfirmAction from "#lib/components/confirm-action.svelte";
   import DeviceIcon, { DEVICE_TYPE_ICONS } from "#lib/components/device-icon.svelte";
   import DeviceSignal from "#lib/components/device-signal.svelte";
   import LastUpdate from "#lib/components/last-update.svelte";
   import { DEVICE_TYPES } from "#lib/constants/device-types.ts";
+  import { PROTOCOLS } from "#lib/nat.ts";
 
   let { data } = $props();
 
@@ -22,8 +24,6 @@
   setPageTitle(() => data.device.Name || "Appareil sans nom", "/devices", [
     { label: "Modifier", icon: PenIcon, onSelect: () => (editing = true) },
   ]);
-
-  const PROTOCOLS: Record<string, string> = { "6": "TCP", "17": "UDP", "6,17": "TCP/UDP" };
 
   const reserveFields: FormField[] = [
     {
@@ -80,7 +80,40 @@
   <DeviceSignal device={data.device} />
 </div>
 
-<div class="grid gap-4 md:grid-cols-2">
+<div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+  <Card.Root>
+    <Card.Header>
+      <Card.Title>Accès à internet</Card.Title>
+      <Card.Description>
+        {#if data.blocked === null}
+          La Livebox ne dit pas si cet appareil est bloqué.
+        {:else if data.blocked}
+          Bloqué : cet appareil n'a plus accès à internet.
+        {:else}
+          Autorisé.
+        {/if}
+      </Card.Description>
+    </Card.Header>
+    <Card.Content>
+      {#if data.blocked}
+        <form method="POST" action="?/setAccess" use:enhance={enhanceToast({ loading: "Déblocage", success: "Appareil débloqué." })}>
+          <input type="hidden" name="allowed" value="true" />
+          <Button type="submit" variant="outline"><CircleCheckIcon />Débloquer</Button>
+        </form>
+      {:else}
+        <ConfirmAction
+          action="?/setAccess"
+          label="Bloquer"
+          icon={BanIcon}
+          title="Bloquer cet appareil ?"
+          description="Il perd l'accès à internet jusqu'à ce que vous le débloquiez. Ne bloquez pas l'appareil que vous utilisez."
+          loading="Blocage"
+          success="Appareil bloqué."
+        />
+      {/if}
+    </Card.Content>
+  </Card.Root>
+
   <Card.Root>
     <Card.Header>
       <Card.Title>Adresse IP fixe</Card.Title>

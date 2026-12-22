@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import { ArrowRightLeftIcon, PlusIcon, ShieldAlertIcon, TrashIcon } from "@lucide/svelte";
+  import { ArrowRightLeftIcon, PenIcon, PlusIcon, ShieldAlertIcon, TrashIcon } from "@lucide/svelte";
   import EmptyState from "@zedensix/ui/blocks/empty-state";
   import ResponsiveSheet from "@zedensix/ui/blocks/responsive-sheet";
   import { Badge } from "@zedensix/ui/badge";
@@ -9,21 +9,27 @@
   import Form, { type FormField } from "@zedensix/ui/components/form";
   import { setPageTitle } from "@zedensix/ui/page-title";
   import { enhanceToast } from "@zedensix/ui/toast";
+  import { PROTOCOLS, protocolOf } from "#lib/nat.ts";
 
   let { data } = $props();
 
   let adding = $state(false);
   let settingDmz = $state(false);
+  let editing = $state(false);
+  let editedId = $state<string>();
+  const edited = $derived(data.rules.find((rule) => rule.Id === editedId));
 
   setPageTitle("Redirection de ports", "/network", [
     { label: "Nouvelle règle", icon: PlusIcon, onSelect: () => (adding = true), primary: true },
   ]);
 
-  const PROTOCOLS: Record<string, string> = { "6": "TCP", "17": "UDP", "6,17": "TCP/UDP" };
-
-  const deviceOptions = $derived(
-    data.devices.map((device) => ({ value: device.ip, label: device.name, description: device.ip })),
-  );
+  const deviceOptions = $derived.by(() => {
+    const options = data.devices.map((device) => ({ value: device.ip, label: device.name, description: device.ip }));
+    const current = edited?.DestinationIPAddress;
+    return current && !options.some((option) => option.value === current)
+      ? [...options, { value: current, label: current, description: "Appareil inconnu" }]
+      : options;
+  });
 
   const ruleFields: FormField[] = $derived([
     { name: "description", label: "Nom", placeholder: "Serveur web", required: true, span: "full" },
@@ -95,6 +101,17 @@
           {/if}
         </div>
         {#if rule.Origin === "webui"}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Modifier {rule.Description}"
+            onclick={() => {
+              editedId = rule.Id;
+              editing = true;
+            }}
+          >
+            <PenIcon />
+          </Button>
           <form
             method="POST"
             action="?/delete"
@@ -160,6 +177,44 @@
       adding = false;
     }}
   />
+</ResponsiveSheet>
+
+<Card.Root>
+  <Card.Header>
+    <Card.Title>UPnP</Card.Title>
+    <Card.Description>Les consoles et les logiciels de votre réseau ouvrent eux-mêmes les ports dont ils ont besoin.</Card.Description>
+  </Card.Header>
+  <Card.Content>
+    <Form
+      fields={[{ name: "enabled", type: "switch", label: "Autoriser l'ouverture automatique de ports" }]}
+      action="?/upnp"
+      values={{ enabled: data.upnp }}
+      messages={{ submit: "Enregistrer", loading: "Mise à jour d'UPnP", success: "UPnP mis à jour." }}
+    />
+  </Card.Content>
+</Card.Root>
+
+<ResponsiveSheet bind:open={editing} title="Modifier la règle" wide>
+  {#if edited}
+    <Form
+      fields={ruleFields}
+      action="?/edit&id={encodeURIComponent(edited.Id)}"
+      columns={2}
+      values={{
+        description: edited.Description,
+        protocol: protocolOf(edited.Protocol),
+        externalPort: edited.ExternalPort,
+        internalPort: edited.InternalPort,
+        destinationIPAddress: edited.DestinationIPAddress,
+        sourcePrefix: edited.SourcePrefix,
+        enabled: edited.Enable,
+      }}
+      messages={{ submit: "Enregistrer", loading: "Modification de la règle", success: "Règle modifiée." }}
+      onsuccess={() => {
+        editing = false;
+      }}
+    />
+  {/if}
 </ResponsiveSheet>
 
 <ResponsiveSheet bind:open={settingDmz} title="Hôte DMZ">

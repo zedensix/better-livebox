@@ -9,6 +9,12 @@ import type {
 import { TTL_LONG, TTL_SHORT } from "./base";
 import { LiveboxWifiClient } from "./wifi";
 
+const prefixLength = (netmask: string) =>
+	netmask
+		.split(".")
+		.map((part) => Number(part).toString(2).replaceAll("0", "").length)
+		.reduce((total, bits) => total + bits, 0);
+
 export abstract class LiveboxNetworkClient extends LiveboxWifiClient {
 	async getWanStatus(): Promise<boolean> {
 		return this.cachedCall<boolean>(TTL_SHORT, {
@@ -32,18 +38,22 @@ export abstract class LiveboxNetworkClient extends LiveboxWifiClient {
 		dhcpMaxAddress: string;
 		leaseTime?: number;
 	}) {
-		this.invalidateEntry({ service: "NMC", method: "getLANIP" });
-		return this.call({
-			service: "NMC",
-			method: "setLANIP",
+		await this.call({
+			service: "NetMaster.LAN.default.Bridge.lan",
+			method: "setIPv4",
 			parameters: {
 				Address: config.address,
-				Netmask: config.netmask,
+				PrefixLength: prefixLength(config.netmask),
 				DHCPEnable: config.dhcpEnabled,
 				DHCPMinAddress: config.dhcpMinAddress,
 				DHCPMaxAddress: config.dhcpMaxAddress,
 				LeaseTime: config.leaseTime,
 			},
+		});
+		this.invalidateEntry({ service: "NMC", method: "getLANIP" });
+		this.invalidateEntry({
+			service: "DHCPv4.Server.Pool.default",
+			method: "get",
 		});
 	}
 

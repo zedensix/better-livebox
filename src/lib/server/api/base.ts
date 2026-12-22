@@ -243,10 +243,8 @@ export abstract class LiveboxBaseClient {
 		data?: T;
 		errors?: Array<{ error: number; description: string; info?: string }>;
 	}> {
-		this.logger.info(
-			`Calling Livebox service: ${service}.${method} with parameters:`,
-			parameters,
-		);
+		// Parameters stay out of the log: they can hold the Wi-Fi password.
+		this.logger.info(`Calling Livebox service: ${service}.${method}`);
 
 		const response = await fetch(`${this.baseUrl}/ws`, {
 			method: "POST",
