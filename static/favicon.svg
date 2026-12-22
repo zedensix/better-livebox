@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+	<title>Better Livebox</title>
+	<rect width="512" height="512" rx="112" fill="#e8590c"/>
+	<g fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+		<rect x="116" y="276" width="280" height="108" rx="28"/>
+		<path d="M176 330h.5M236 330h.5"/>
+		<path d="M316 276v-64"/>
+		<path d="M262 182a76 76 0 0 1 108 0"/>
+		<path d="M226 146a128 128 0 0 1 180 0"/>
+	</g>
+</svg>

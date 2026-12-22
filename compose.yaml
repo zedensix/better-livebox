@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET (openssl rand -base64 32)}
+      - ORIGIN=${ORIGIN-}
+    volumes:
+      - data:/data
+    ports:
+      - ${PORT-3000}:3000
+
+volumes:
+  data:

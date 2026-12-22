@@ -1,0 +1,33 @@
+[files]
+extend-exclude = ["bun.lock", "drizzle/", "src/lib/server/api/model.ts"]
+
+# The interface copy is French.
+[default.extend-words]
+abord = "abord"
+adresse = "adresse"
+adresses = "adresses"
+appareil = "appareil"
+authentification = "authentification"
+autorisation = "autorisation"
+bord = "bord"
+classe = "classe"
+connecte = "connecte"
+contient = "contient"
+copie = "copie"
+cours = "cours"
+environnement = "environnement"
+fixe = "fixe"
+informations = "informations"
+invalide = "invalide"
+limite = "limite"
+maintenant = "maintenant"
+mesure = "mesure"
+mesures = "mesures"
+mis = "mis"
+pn = "pn"
+pris = "pris"
+remplacement = "remplacement"
+sur = "sur"
+symbole = "symbole"
+trafic = "trafic"
+valide = "valide"

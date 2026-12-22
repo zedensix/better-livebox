@@ -1,0 +1,46 @@
+{
+	"id": "/",
+	"name": "Better Livebox",
+	"short_name": "Livebox",
+	"description": "Gérer sa Livebox Orange : appareils, Wi-Fi, ports, DHCP et pare-feu.",
+	"lang": "fr-FR",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#faf7f5",
+	"theme_color": "#e8590c",
+	"categories": ["utilities"],
+	"shortcuts": [
+		{
+			"name": "Appareils",
+			"url": "/devices",
+			"icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+		},
+		{
+			"name": "Wi-Fi",
+			"url": "/wifi",
+			"icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+		}
+	],
+	"icons": [
+		{
+			"src": "/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}

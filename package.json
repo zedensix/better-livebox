@@ -1,0 +1,55 @@
+{
+	"name": "better-livebox",
+	"private": true,
+	"license": "MIT",
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "svelte-kit sync && vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || true && prek install --allow-missing-config || true",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && svelte-check --tsconfig ./src/service-worker/tsconfig.json",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"start": "./build/server",
+		"lint": "biome check .",
+		"lint:fix": "biome check --fix .",
+		"db:generate": "drizzle-kit generate"
+	},
+	"devDependencies": {
+		"@better-auth/passkey": "1.7.14",
+		"@biomejs/biome": "^2.6.4",
+		"@j178/prek": "0.5.7",
+		"@kitql/helpers": "^0.8.15",
+		"@lucide/svelte": "^1.64.0",
+		"@zedensix/ui": "1.0.6",
+		"@sveltejs/adapter-bun": "^1.0.4",
+		"@sveltejs/kit": "^3.6.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@tailwindcss/typography": "^0.5.20",
+		"@tailwindcss/vite": "^4.3.3",
+		"@types/bun": "^1.4.4",
+		"@types/nodemailer": "8.0.2",
+		"better-auth": "1.7.14",
+		"bun-types": "^1.4.4",
+		"drizzle-kit": "0.31.11",
+		"mode-watcher": "^1.1.0",
+		"nodemailer": "10.3.1",
+		"openapi-fetch": "^0.17.0",
+		"svelte": "5.57.3",
+		"svelte-check": "^4.7.7",
+		"svelte-sonner": "1.2.3",
+		"tailwindcss": "^4.3.3",
+		"typescript": "^6",
+		"vite": "^8.4.5",
+		"zod": "^4.6.7"
+	},
+	"dependencies": {
+		"drizzle-orm": "0.45.4"
+	},
+	"imports": {
+		"#lib": "./src/lib/index.ts",
+		"#lib/*": "./src/lib/*"
+	},
+	"packageManager": "bun@1.4.5"
+}

@@ -1,0 +1,95 @@
+default_install_hook_types: [pre-commit, commit-msg, pre-push, post-checkout]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+        name: Look for merge conflicts
+      - id: check-case-conflict
+        name: Look for case conflicts
+      - id: check-yaml
+        name: Validate YAML
+      - id: check-added-large-files
+        name: Look for large files
+      - id: mixed-line-ending
+        name: Fix line endings
+        args: [--fix=lf]
+        exclude: &generated ^(bun\.lock$|drizzle/)
+      - id: end-of-file-fixer
+        name: Fix end of files
+        exclude: *generated
+      - id: trailing-whitespace
+        name: Fix trailing whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: *generated
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.4.0
+    hooks:
+      - id: conventional-pre-commit
+        name: Ensure conventional commits
+        stages: [commit-msg]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+        name: Look for hardcoded secrets
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.51.1
+    hooks:
+      - id: typos
+        name: Look for typos
+        args: [--force-exclude]
+
+  - repo: https://github.com/AleksaC/hadolint-py
+    rev: v2.15.1
+    hooks:
+      - id: hadolint
+        name: Lint Dockerfile
+
+  - repo: local
+    hooks:
+      - id: lint
+        name: Lint and format (Biome)
+        entry: node_modules/.bin/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true
+        language: system
+        require_serial: true
+
+      - id: check
+        name: Type check
+        entry: bun run check
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^(src/|scripts/|[^/]*\.ts$|tsconfig.*\.json$|package\.json$|bun\.lock$)
+
+      - id: bun-install
+        name: Sync dependencies after checkout
+        entry: bun install
+        language: system
+        stages: [post-checkout]
+        always_run: true
+        pass_filenames: false
+
+      - id: no-manual-route-typing
+        name: Let ./$types type route files
+        language: pygrep
+        entry: |-
+          (: (PageData|PageProps|LayoutData|LayoutProps|ActionData|PageServerLoad|LayoutServerLoad|PageLoad|LayoutLoad|Actions|RequestHandler)\b|from "\./\$types")
+        files: ^src/routes/.*\.(ts|svelte)$
+
+      - id: no-direct-env
+        name: Read env through src/env.ts and $app/env/private
+        language: pygrep
+        entry: \b(process\.env|Bun\.env|import\.meta\.env)\b
+        files: ^src/.*\.(ts|svelte)$
+
+      - id: no-redirect-in-hooks
+        name: Throw redirects from server load files, not hooks
+        language: pygrep
+        entry: \bredirect\(
+        files: ^src/hooks\.(server|client)\.ts$
