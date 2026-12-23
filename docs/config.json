@@ -1,0 +1,43 @@
+{
+	"$schema": "https://zedensix.com/docs-config.schema.json",
+	"categories": [
+		{
+			"title": "Getting started",
+			"description": "Install it, link your Livebox, look around.",
+			"icon": "rocket",
+			"pages": [
+				{ "slug": "getting-started", "icon": "play" },
+				{ "slug": "showcase", "icon": "images" }
+			]
+		},
+		{
+			"title": "Self-hosting",
+			"description": "Configure it, deploy it and choose how you sign in.",
+			"icon": "server",
+			"pages": [
+				{ "slug": "configuration", "icon": "settings" },
+				{ "slug": "deployment", "icon": "container" },
+				{ "slug": "authentication", "icon": "key-round" },
+				{ "slug": "troubleshooting", "icon": "wrench" }
+			]
+		},
+		{
+			"title": "Using it",
+			"description": "Devices, Wi-Fi, ports and diagnostics.",
+			"icon": "router",
+			"pages": [
+				{ "slug": "managing-the-livebox", "icon": "sliders-horizontal" },
+				{ "slug": "diagnostics", "icon": "activity" }
+			]
+		},
+		{
+			"title": "Integrations",
+			"description": "Drive the router from scripts and AI assistants.",
+			"icon": "plug",
+			"pages": [
+				{ "slug": "api", "title": "REST API", "icon": "code" },
+				{ "slug": "mcp", "title": "AI assistants (MCP)", "icon": "bot" }
+			]
+		}
+	]
+}

@@ -19,6 +19,7 @@ import {
 } from "@lucide/svelte";
 import type { NavItem } from "@zedensix/ui/blocks/bottom-nav";
 import type { SectionTab } from "@zedensix/ui/blocks/nav-cards";
+import * as m from "#lib/paraglide/messages.js";
 
 export type NavSectionType = {
 	title: string;
@@ -29,25 +30,37 @@ export const networkTabs: SectionTab[] = [
 	{
 		href: "/wan",
 		label: "Internet",
-		description: "Connexion, adresses publiques et serveurs DNS",
+		get description() {
+			return m.connection_public_addresses_and_dns_servers();
+		},
 		icon: GlobeIcon,
 	},
 	{
 		href: "/nat",
-		label: "Redirection de ports",
-		description: "Règles NAT, UPnP et hôte DMZ",
+		get label() {
+			return m.port_forwarding();
+		},
+		get description() {
+			return m.nat_rules_upnp_and_dmz_host();
+		},
 		icon: ArrowRightLeftIcon,
 	},
 	{
 		href: "/dhcp",
 		label: "DHCP",
-		description: "Plage d'adresses et baux statiques",
+		get description() {
+			return m.address_range_and_static_leases();
+		},
 		icon: PlugIcon,
 	},
 	{
 		href: "/firewall",
-		label: "Pare-feu",
-		description: "Niveau de protection et réponse au ping",
+		get label() {
+			return m.firewall();
+		},
+		get description() {
+			return m.protection_level_and_answer_to_ping();
+		},
 		icon: ShieldIcon,
 	},
 ];
@@ -55,26 +68,38 @@ export const networkTabs: SectionTab[] = [
 export const moreTabs: SectionTab[] = [
 	{
 		href: "/speedtest",
-		label: "Test de débit",
-		description: "Mesurer le débit entre ce navigateur et la Livebox",
+		get label() {
+			return m.speed_test();
+		},
+		get description() {
+			return m.measure_the_speed_between_this_browser_and();
+		},
 		icon: ActivityIcon,
 	},
 	{
 		href: "/diag",
 		label: "Diagnostics",
-		description: "Vérifier internet, le Wi-Fi et la sécurité",
+		get description() {
+			return m.check_the_internet_the_wi_fi_and();
+		},
 		icon: ClipboardListIcon,
 	},
 	{
 		href: "/apps",
 		label: "Applications",
-		description: "Clients OAuth et accès à l'API",
+		get description() {
+			return m.oauth_clients_and_api_access();
+		},
 		icon: KeyRoundIcon,
 	},
 	{
 		href: "/api/docs",
-		label: "Documentation API",
-		description: "Les endpoints REST et leur schéma OpenAPI",
+		get label() {
+			return m.api_reference();
+		},
+		get description() {
+			return m.the_rest_endpoints_and_their_openapi_schema();
+		},
 		icon: BookOpenIcon,
 	},
 ];
@@ -82,61 +107,127 @@ export const moreTabs: SectionTab[] = [
 export const settingsTabs: SectionTab[] = [
 	{
 		href: "/settings/account",
-		label: "Compte",
-		description: "Thème, mot de passe et passkeys",
+		get label() {
+			return m.account();
+		},
+		get description() {
+			return m.theme_language_password_and_passkeys();
+		},
 		icon: UserRoundIcon,
 	},
 	{
 		href: "/settings/sign-in",
-		label: "Connexion",
-		description: "Méthodes de connexion et fournisseurs SSO",
+		get label() {
+			return m.sign_in_title();
+		},
+		get description() {
+			return m.sign_in_methods_and_sso_providers();
+		},
 		icon: LogInIcon,
 	},
 	{
 		href: "/settings/email",
-		label: "E-mail",
-		description: "Serveur SMTP pour les liens et codes de connexion",
+		get label() {
+			return m.email();
+		},
+		get description() {
+			return m.smtp_server_for_sign_in_links_and();
+		},
 		icon: MailIcon,
 	},
 	{
 		href: "/settings/livebox",
 		label: "Livebox",
-		description: "Accès administrateur et redémarrage",
+		get description() {
+			return m.administrator_access_and_restart();
+		},
 		icon: RouterIcon,
 	},
 ];
 
 export const sections: NavSectionType[] = [
 	{
-		title: "Navigation principale",
+		get title() {
+			return m.main_navigation();
+		},
 		items: [
 			{
 				href: "/",
-				label: "Tableau de bord",
+				get label() {
+					return m.dashboard();
+				},
 				description: "",
 				icon: LayoutDashboardIcon,
 			},
 			{
 				href: "/devices",
-				label: "Appareils",
+				get label() {
+					return m.devices();
+				},
 				description: "",
 				icon: MonitorSpeakerIcon,
 			},
-			{ href: "/wifi", label: "Réseau Wi-Fi", description: "", icon: WifiIcon },
+			{
+				href: "/wifi",
+				get label() {
+					return m.wi_fi_network();
+				},
+				description: "",
+				icon: WifiIcon,
+			},
 			...moreTabs.slice(0, 2),
 		],
 	},
-	{ title: "Réseau", items: networkTabs },
-	{ title: "Intégrations", items: moreTabs.slice(2) },
-	{ title: "Réglages", items: settingsTabs },
+	{
+		get title() {
+			return m.network();
+		},
+		items: networkTabs,
+	},
+	{
+		get title() {
+			return m.integrations();
+		},
+		items: moreTabs.slice(2),
+	},
+	{
+		get title() {
+			return m.settings();
+		},
+		items: settingsTabs,
+	},
 ];
 
 export const bottomNav: NavItem[] = [
-	{ href: "/", label: "Accueil", icon: LayoutDashboardIcon },
-	{ href: "/devices", label: "Appareils", icon: MonitorSpeakerIcon },
+	{
+		href: "/",
+		get label() {
+			return m.home();
+		},
+		icon: LayoutDashboardIcon,
+	},
+	{
+		href: "/devices",
+		get label() {
+			return m.devices();
+		},
+		icon: MonitorSpeakerIcon,
+	},
 	{ href: "/wifi", label: "Wi-Fi", icon: WifiIcon },
-	{ href: "/network", label: "Réseau", icon: NetworkIcon },
-	{ href: "/more", label: "Plus", icon: EllipsisIcon },
+	{
+		href: "/network",
+		get label() {
+			return m.network();
+		},
+		icon: NetworkIcon,
+	},
+	{
+		href: "/more",
+		get label() {
+			return m.more();
+		},
+		icon: EllipsisIcon,
+	},
 ];
 
 const networkPaths = networkTabs.map((tab) => tab.href);

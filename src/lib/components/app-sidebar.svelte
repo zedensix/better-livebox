@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { CircleDotIcon } from "@lucide/svelte";
   import NavUser from "#lib/components/nav-user.svelte";
   import * as Sidebar from "@zedensix/ui/sidebar";
@@ -43,9 +44,9 @@
                     </Tooltip.Trigger>
                     <Tooltip.Content>
                       {#if deviceInfo?.DeviceStatus === "Up"}
-                        En ligne depuis {formatUptime(deviceInfo?.UpTime ?? 0)}
+                        {m.online_for({ uptime: formatUptime(deviceInfo?.UpTime ?? 0) })}
                       {:else}
-                        Hors ligne
+                        {m.offline()}
                       {/if}
                     </Tooltip.Content>
                   </Tooltip.Root>

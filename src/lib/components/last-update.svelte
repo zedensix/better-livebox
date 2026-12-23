@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
+  import { getLocale } from "#lib/paraglide/runtime.js";
   import { invalidate } from "$app/navigation";
   import { Spinner } from "@zedensix/ui/spinner";
   import { onMount } from "svelte";
@@ -28,12 +30,12 @@
 
 <div class="text-sm text-muted-foreground flex items-center gap-2">
   {#if updating}
-    <p>Mise à jour des informations en cours</p>
+    <p>{m.refreshing()}</p>
     <Spinner />
   {:else}
-    <p>Dernière mise à jour: {lastUpdate.toLocaleString()}.</p>
+    <p>{m.last_update({ date: lastUpdate.toLocaleString(getLocale()) })}</p>
     <button onclick={() => handleUpdate()} class="underline">
-      Mettre à jour
+      {m.refresh()}
     </button>
   {/if}
 </div>

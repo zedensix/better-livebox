@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { invalidate } from "$app/navigation";
   import { RefreshCwIcon } from "@lucide/svelte";
   import * as Card from "@zedensix/ui/card";
@@ -9,13 +10,13 @@
   let { data } = $props();
 
   setPageTitle("Diagnostics", "/more", [
-    { label: "Relancer", icon: RefreshCwIcon, onSelect: () => invalidate("app:diagnostics"), primary: true },
+    { label: m.run_again(), icon: RefreshCwIcon, onSelect: () => invalidate("app:diagnostics"), primary: true },
   ]);
 
   type Checks = Awaited<typeof data.checks>;
 
   const TONES = { ok: "positive", warning: "warning", error: "negative", unknown: "neutral" } as const;
-  const LABELS = { ok: "OK", warning: "À vérifier", error: "Problème", unknown: "Inconnu" };
+  const LABELS = { ok: "OK", warning: m.to_check(), error: m.problem(), unknown: m.unknown() };
 
   const count = (checks: Checks, status: Checks[number]["status"]) =>
     checks.filter((check) => check.status === status).length;
@@ -24,17 +25,17 @@
     const errors = count(checks, "error");
     const warnings = count(checks, "warning");
     const unknown = count(checks, "unknown");
-    if (errors) return errors > 1 ? `${errors} problèmes détectés` : "1 problème détecté";
-    if (warnings) return warnings > 1 ? `${warnings} points à vérifier` : "1 point à vérifier";
-    if (unknown) return "Certaines vérifications n'ont pas abouti";
-    return "Tout fonctionne";
+    if (errors) return m.problems_found({ count: errors });
+    if (warnings) return m.points_to_check({ count: warnings });
+    if (unknown) return m.some_checks_couldnt_run();
+    return m.everything_works();
   }
 
   const byGroup = (checks: Checks) => [...Map.groupBy(checks, (check) => check.group)];
 </script>
 
 {#await data.checks}
-  <h2 class="text-2xl font-bold" aria-live="polite">Vérification en cours</h2>
+  <h2 class="text-2xl font-bold" aria-live="polite">{m.checking()}</h2>
   <div class="grid gap-4 md:grid-cols-2">
     {#each { length: 4 }}
       <Skeleton class="h-56 w-full rounded-xl" />
@@ -43,7 +44,7 @@
 {:then checks}
   <div aria-live="polite">
     <h2 class="text-2xl font-bold">{summary(checks)}</h2>
-    <p class="text-muted-foreground text-sm">{count(checks, "ok")} vérifications sur {checks.length} sont bonnes.</p>
+    <p class="text-muted-foreground text-sm">{m.checks_passed({ passed: count(checks, "ok"), total: checks.length })}</p>
   </div>
   <div class="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-4">
     {#each byGroup(checks) as [group, items] (group)}

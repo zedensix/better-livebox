@@ -8,6 +8,7 @@ import {
 	readClientDocument,
 	type Scope,
 } from "#lib/oauth.ts";
+import * as m from "#lib/paraglide/messages.js";
 import { getDb } from "#lib/server/db/database.ts";
 import { oauthApp, oauthGrant } from "#lib/server/db/schema.ts";
 
@@ -253,7 +254,7 @@ export async function fetchClient(
 ): Promise<ClientDocument | string> {
 	const url = clientUrl(clientId);
 	if (!url) {
-		return "L'identifiant de l'application doit être une adresse https publique.";
+		return m.the_applications_id_must_be_a_public();
 	}
 	try {
 		const response = await fetch(url.href, {
@@ -263,7 +264,7 @@ export async function fetchClient(
 		});
 		const body = response.ok ? await response.text() : "";
 		if (!body || body.length > MAX_DOCUMENT) {
-			return "Le document de l'application est introuvable ou trop gros.";
+			return m.the_applications_document_is_missing_or_too();
 		}
 		return readClientDocument(JSON.parse(body), clientId);
 	} catch (error) {
@@ -271,7 +272,7 @@ export async function fetchClient(
 			`Could not read the OAuth client document of ${url.host}`,
 			error,
 		);
-		return "Le document de l'application ne répond pas.";
+		return m.the_applications_document_doesnt_answer();
 	}
 }
 

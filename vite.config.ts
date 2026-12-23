@@ -1,3 +1,4 @@
+import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import adapter from "@sveltejs/adapter-bun";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -5,6 +6,13 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
 	plugins: [
+		paraglideVitePlugin({
+			project: "./project.inlang",
+			outdir: "./src/lib/paraglide",
+			strategy: ["cookie", "preferredLanguage", "baseLocale"],
+			// Files on disk rather than virtual modules: svelte-check reads them.
+			outputStructure: "message-modules",
+		}),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

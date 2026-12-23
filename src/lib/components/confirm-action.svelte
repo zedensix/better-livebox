@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import type { Component } from "svelte";
   import { enhance } from "$app/forms";
   import { Button } from "@zedensix/ui/button";
@@ -44,6 +45,6 @@
   {description}
   confirmLabel={label}
   destructive
-  messages={{ cancel: "Annuler" }}
+  messages={{ cancel: m.cancel() }}
   onconfirm={() => form.requestSubmit()}
 />

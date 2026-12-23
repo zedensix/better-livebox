@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { enhance } from "$app/forms";
   import { ClockIcon, NetworkIcon, PenIcon, PinIcon, PlusIcon, RouterIcon, TrashIcon } from "@lucide/svelte";
   import EmptyState from "@zedensix/ui/blocks/empty-state";
@@ -17,28 +18,28 @@
   let editing = $state(false);
 
   setPageTitle("DHCP", "/network", [
-    { label: "Réserver une adresse", icon: PlusIcon, onSelect: () => (adding = true), primary: true },
-    { label: "Régler le DHCP", icon: PenIcon, onSelect: () => (editing = true) },
+    { label: m.reserve_an_address(), icon: PlusIcon, onSelect: () => (adding = true), primary: true },
+    { label: m.set_up_dhcp(), icon: PenIcon, onSelect: () => (editing = true) },
   ]);
 
   const serverFields: FormField[] = [
     {
       name: "enabled",
       type: "switch",
-      label: "Serveur DHCP",
-      description: "Coupé, les nouveaux appareils n'ont plus d'adresse, sauf si un autre serveur en donne.",
+      label: m.dhcp_server(),
+      description: m.when_off_new_devices_get_no_address(),
       span: "full",
     },
-    { name: "minAddress", label: "Première adresse", required: true },
-    { name: "maxAddress", label: "Dernière adresse", required: true },
-    { name: "leaseHours", type: "number", label: "Durée des baux (heures)", min: "1", max: "720", span: "full" },
+    { name: "minAddress", label: m.first_address(), required: true },
+    { name: "maxAddress", label: m.last_address(), required: true },
+    { name: "leaseHours", type: "number", label: m.lease_time_hours(), min: "1", max: "720", span: "full" },
   ];
 
   const fields: FormField[] = $derived([
     {
       name: "mac",
       type: "select",
-      label: "Appareil",
+      label: m.device(),
       options: data.devices.map((device) => ({
         value: device.mac,
         label: device.name,
@@ -49,33 +50,33 @@
     },
     {
       name: "ipAddress",
-      label: "Adresse réservée",
+      label: m.reserved_address(),
       placeholder: data.lan.DHCPMinAddress,
-      description: `Dans le réseau ${data.lan.Address}/${data.lan.Netmask}.`,
+      description: m.in_network({ address: data.lan.Address, netmask: data.lan.Netmask }),
       required: true,
     },
   ]);
 
   const deviceName = (mac: string) =>
-    data.devices.find((device) => device.mac === mac.toUpperCase())?.name ?? "Appareil inconnu";
+    data.devices.find((device) => device.mac === mac.toUpperCase())?.name ?? m.unknown_device();
 </script>
 
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-  <StatCard label="Adresse de la Livebox" value={data.lan.Address} hint={data.lan.Netmask} icon={RouterIcon} />
+  <StatCard label={m.livebox_address()} value={data.lan.Address} hint={data.lan.Netmask} icon={RouterIcon} />
   <StatCard
-    label="Serveur DHCP"
-    value={data.lan.DHCPEnable ? "Actif" : "Inactif"}
+    label={m.dhcp_server()}
+    value={data.lan.DHCPEnable ? m.active() : m.inactive()}
     tone={data.lan.DHCPEnable ? "positive" : "warning"}
     icon={NetworkIcon}
   />
-  <StatCard label="Plage" value={data.lan.DHCPMinAddress} hint="jusqu'à {data.lan.DHCPMaxAddress}" icon={NetworkIcon} />
-  <StatCard label="Durée des baux" value={formatUptime(data.lan.LeaseTime)} icon={ClockIcon} />
+  <StatCard label={m.range()} value={data.lan.DHCPMinAddress} hint={m.up_to({ address: data.lan.DHCPMaxAddress })} icon={NetworkIcon} />
+  <StatCard label={m.lease_time()} value={formatUptime(data.lan.LeaseTime)} icon={ClockIcon} />
 </div>
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Baux statiques</Card.Title>
-    <Card.Description>Ces appareils reçoivent toujours la même adresse.</Card.Description>
+    <Card.Title>{m.static_leases()}</Card.Title>
+    <Card.Description>{m.these_devices_always_get_the_same_address()}</Card.Description>
   </Card.Header>
   <Card.Content class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
     {#each data.staticLeases as lease (lease.MACAddress)}
@@ -88,25 +89,25 @@
         <form
           method="POST"
           action="?/delete"
-          use:enhance={enhanceToast({ loading: "Suppression", success: "Réservation supprimée." })}
+          use:enhance={enhanceToast({ loading: m.deleting(), success: m.reservation_deleted() })}
         >
           <input type="hidden" name="mac" value={lease.MACAddress.toUpperCase()} />
-          <Button type="submit" variant="ghost" size="icon" aria-label="Supprimer la réservation">
+          <Button type="submit" variant="ghost" size="icon" aria-label={m.delete_the_reservation()}>
             <TrashIcon />
           </Button>
         </form>
       </div>
     {:else}
       <div class="md:col-span-2 2xl:col-span-3">
-        <EmptyState icon={PinIcon} title="Aucune réservation" subtitle="Toutes les adresses sont attribuées dynamiquement.">
-          <Button onclick={() => (adding = true)}><PlusIcon />Réserver une adresse</Button>
+        <EmptyState icon={PinIcon} title={m.no_reservations()} subtitle={m.every_address_is_handed_out_dynamically()}>
+          <Button onclick={() => (adding = true)}><PlusIcon />{m.reserve_an_address()}</Button>
         </EmptyState>
       </div>
     {/each}
   </Card.Content>
 </Card.Root>
 
-<ResponsiveSheet bind:open={editing} title="Régler le DHCP" wide>
+<ResponsiveSheet bind:open={editing} title={m.set_up_dhcp()} wide>
   <Form
     fields={serverFields}
     action="?/save"
@@ -117,18 +118,18 @@
       maxAddress: data.lan.DHCPMaxAddress,
       leaseHours: String(Math.max(1, Math.round(data.lan.LeaseTime / 3600))),
     }}
-    messages={{ submit: "Enregistrer", loading: "Mise à jour du DHCP", success: "DHCP mis à jour." }}
+    messages={{ submit: m.save(), loading: m.updating_dhcp(), success: m.dhcp_updated() }}
     onsuccess={() => {
       editing = false;
     }}
   />
 </ResponsiveSheet>
 
-<ResponsiveSheet bind:open={adding} title="Réserver une adresse">
+<ResponsiveSheet bind:open={adding} title={m.reserve_an_address()}>
   <Form
     {fields}
     action="?/add"
-    messages={{ submit: "Réserver", loading: "Réservation", success: "Adresse réservée." }}
+    messages={{ submit: m.reserve(), loading: m.reserving(), success: m.address_reserved_done() }}
     onsuccess={() => {
       adding = false;
     }}

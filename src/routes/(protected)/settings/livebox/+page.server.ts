@@ -1,5 +1,6 @@
 import { fail } from "@sveltejs/kit";
 import { z } from "zod";
+import * as m from "#lib/paraglide/messages.js";
 import { signedInUser } from "#lib/server/auth/guard.ts";
 import { runOperation } from "#lib/server/form-action.ts";
 import {
@@ -17,9 +18,9 @@ import { parseForm } from "#lib/server/validation.ts";
 const schema = z.object({
 	url: z.url({
 		protocol: /^https?$/,
-		error: "Saisissez l'adresse de la Livebox.",
+		error: () => m.enter_the_liveboxs_address(),
 	}),
-	password: z.string().min(1, "Saisissez le mot de passe de la Livebox."),
+	password: z.string().min(1, { error: () => m.enter_the_liveboxs_password() }),
 });
 
 export const load = ({ locals, url }) => ({
@@ -36,8 +37,7 @@ export const actions = {
 		if (!("id" in user)) return user;
 		if (liveboxPinnedByEnvironment()) {
 			return fail(400, {
-				error:
-					"LIVEBOX_URL ou ADMIN_PASSWORD fixent ces réglages sur ce serveur.",
+				error: m.livebox_settings_pinned_error(),
 			});
 		}
 		const parsed = parseForm(schema, await request.formData());

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
+  import { getLocale } from "#lib/paraglide/runtime.js";
   import { enhance } from "$app/forms";
   import { refreshAll } from "$app/navigation";
   import { MapIcon, MonitorSpeakerIcon, TriangleAlertIcon, WandSparklesIcon } from "@lucide/svelte";
@@ -18,9 +20,9 @@
 
   let categorizeForm = $state<HTMLFormElement>();
 
-  setPageTitle("Appareils", undefined, [
-    { label: "Catégoriser", icon: WandSparklesIcon, onSelect: () => categorizeForm?.requestSubmit() },
-    { label: "Carte Wi-Fi", icon: MapIcon, href: "/devices/map" },
+  setPageTitle(m.devices(), undefined, [
+    { label: m.categorize(), icon: WandSparklesIcon, onSelect: () => categorizeForm?.requestSubmit() },
+    { label: m.wi_fi_map(), icon: MapIcon, href: "/devices/map" },
   ]);
 
   const { data } = $props();
@@ -49,7 +51,7 @@
       if (device.DeviceType) counts.set(device.DeviceType, (counts.get(device.DeviceType) ?? 0) + 1);
     }
     return [
-      { value: "all", label: `Tous les types (${devices.length})` },
+      { value: "all", label: m.all_types({ count: devices.length }) },
       ...[...counts].sort().map(([type, count]) => ({ value: type, label: `${type} (${count})` })),
     ];
   }
@@ -57,7 +59,7 @@
 
 {#snippet deviceGrid(devices: Device[])}
   {#if devices.length === 0}
-    <EmptyState icon={MonitorSpeakerIcon} title="Aucun appareil" subtitle="Aucun appareil ne correspond à ces filtres." />
+    <EmptyState icon={MonitorSpeakerIcon} title={m.no_devices()} subtitle={m.no_device_matches_these_filters()} />
   {:else}
     <div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3 min-[2200px]:grid-cols-4">
       {#each devices as device (device.Key)}
@@ -68,13 +70,13 @@
           <div class="text-muted-foreground shrink-0 rounded-lg border p-2"><DeviceIcon {device} /></div>
           <div class="grid min-w-0 flex-1 gap-0.5">
             <span class="truncate font-semibold">
-              {#if device.SSID}{device.SSID} - {/if}{device.Name || "Appareil sans nom"}
+              {#if device.SSID}{device.SSID} - {/if}{device.Name || m.unnamed_device()}
             </span>
             <span class="text-muted-foreground truncate text-sm">
-              {device.IPAddress || "IP inconnue"} · {device.InterfaceName || "Routeur inconnu"}
+              {device.IPAddress || m.unknown_ip()} · {device.InterfaceName || m.unknown_router()}
             </span>
             <span class="text-muted-foreground truncate text-xs">
-              Dernière connexion : {new Date(device.LastConnection).toLocaleString("fr-FR")}
+              {m.last_seen_on({ date: new Date(device.LastConnection).toLocaleString(getLocale()) })}
             </span>
           </div>
           <DeviceSignal {device} />
@@ -105,10 +107,10 @@
   action="?/categorize"
   class="hidden"
   use:enhance={enhanceToast({
-    loading: "Catégorisation des appareils",
+    loading: m.categorizing_devices(),
     success: (data) => {
       const count = (data?.result as unknown[] | undefined)?.length ?? 0;
-      return count ? `${count} appareil${count > 1 ? "s" : ""} catégorisé${count > 1 ? "s" : ""}.` : "Aucun appareil à catégoriser.";
+      return count ? m.devices_categorized({ count }) : m.no_device_to_categorize();
     },
     onSuccess: () => refreshAll(),
   })}
@@ -125,11 +127,11 @@
   {@render skeletons()}
 {:then devices}
   <div class="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_20rem_16rem]">
-    <Input type="search" label="Rechercher" placeholder="Nom, IP ou type" bind:value={query} />
+    <Input type="search" label={m.search()} placeholder={m.name_ip_or_type()} bind:value={query} />
     <SegmentedControl
-      label="Connexion"
+      label={m.connection()}
       options={[
-        { value: "all", label: "Tous" },
+        { value: "all", label: m.all() },
         { value: "wifi", label: "Wi-Fi" },
         { value: "ethernet", label: "Ethernet" },
       ]}
@@ -141,14 +143,14 @@
   {@const inactive = filtered(devices.filter((device) => !device.Active))}
   <Tabs.Root value="active" class="w-full">
     <Tabs.List class="w-full">
-      <Tabs.Trigger value="active">Connectés ({active.length})</Tabs.Trigger>
-      <Tabs.Trigger value="inactive">Déconnectés ({inactive.length})</Tabs.Trigger>
+      <Tabs.Trigger value="active">{m.connected_count({ count: active.length })}</Tabs.Trigger>
+      <Tabs.Trigger value="inactive">{m.disconnected_count({ count: inactive.length })}</Tabs.Trigger>
     </Tabs.List>
     <Tabs.Content value="active">{@render deviceGrid(active)}</Tabs.Content>
     <Tabs.Content value="inactive">{@render deviceGrid(inactive)}</Tabs.Content>
   </Tabs.Root>
 {:catch}
-  <EmptyState icon={TriangleAlertIcon} title="La Livebox n'a pas répondu" subtitle="Réessayez dans un instant.">
-    <Button href="/devices">Réessayer</Button>
+  <EmptyState icon={TriangleAlertIcon} title={m.the_livebox_didnt_answer()} subtitle={m.try_again_in_a_moment()}>
+    <Button href="/devices">{m.try_again()}</Button>
   </EmptyState>
 {/await}

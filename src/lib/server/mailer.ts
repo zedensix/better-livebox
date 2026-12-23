@@ -1,5 +1,7 @@
 import { createTransport } from "nodemailer";
 import { Logger } from "#lib/logger.ts";
+import * as m from "#lib/paraglide/messages.js";
+import { getLocale } from "#lib/paraglide/runtime.js";
 import { decrypt } from "#lib/server/secrets.ts";
 import { getSetting } from "#lib/server/settings.ts";
 
@@ -47,7 +49,7 @@ const escapeHtml = (value: string) =>
 	value.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const layout = (title: string, body: string) =>
-	`<!doctype html><html lang="fr"><body style="margin:0;background:#faf7f5;font-family:system-ui,sans-serif;color:#1f1a17">
+	`<!doctype html><html lang="${getLocale()}"><body style="margin:0;background:#faf7f5;font-family:system-ui,sans-serif;color:#1f1a17">
 <div style="max-width:480px;margin:0 auto;padding:32px 24px">
 <h1 style="font-size:20px;margin:0 0 16px">${title}</h1>${body}
 <p style="margin:32px 0 0;color:#8a817c;font-size:12px">Better Livebox</p>
@@ -59,32 +61,32 @@ const button = (link: string, label: string) =>
 export const emails = {
 	magicLink: (to: string, link: string): EmailMessage => ({
 		to,
-		subject: "Votre lien de connexion à Better Livebox",
-		text: `Connectez-vous à Better Livebox : ${link}\nLe lien fonctionne une fois et expire dans 10 minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail.`,
+		subject: m.your_sign_in_link_to_better_livebox(),
+		text: `${m.email_link_text({ link })}\n${m.email_link_expiry()}`,
 		html: layout(
-			"Connexion à Better Livebox",
-			`<p style="margin:0;color:#5c5450">Touchez le bouton pour vous connecter sur cet appareil.</p>${button(link, "Se connecter")}<p style="margin:0;color:#5c5450;font-size:13px">Le lien fonctionne une fois et expire dans 10 minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail.</p>`,
+			m.sign_in_to_better_livebox(),
+			`<p style="margin:0;color:#5c5450">${m.email_link_button_hint()}</p>${button(link, m.sign_in())}<p style="margin:0;color:#5c5450;font-size:13px">${m.email_link_expiry()}</p>`,
 		),
 	}),
 	signInCode: (to: string, code: string): EmailMessage => {
 		const formatted = `${code.slice(0, 3)} ${code.slice(3)}`;
 		return {
 			to,
-			subject: `${formatted} est votre code de connexion à Better Livebox`,
-			text: `Votre code de connexion à Better Livebox est ${formatted}. Il expire dans 10 minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail.`,
+			subject: m.email_code_subject({ code: formatted }),
+			text: m.email_code_text({ code: formatted }),
 			html: layout(
-				"Votre code de connexion",
-				`<p style="margin:0 0 16px;color:#5c5450">Saisissez ce code pour vous connecter. Il expire dans 10 minutes.</p><p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:0">${formatted}</p>`,
+				m.your_sign_in_code(),
+				`<p style="margin:0 0 16px;color:#5c5450">${m.email_code_hint()}</p><p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:0">${formatted}</p>`,
 			),
 		};
 	},
 	test: (to: string): EmailMessage => ({
 		to,
-		subject: "Test d'envoi de Better Livebox",
-		text: "Si vous lisez ceci, Better Livebox sait envoyer des e-mails.",
+		subject: m.better_livebox_email_test(),
+		text: m.if_you_can_read_this_better_livebox(),
 		html: layout(
-			"L'envoi fonctionne",
-			`<p style="margin:0;color:#5c5450">Si vous lisez ceci, Better Livebox sait envoyer des e-mails.</p>`,
+			m.email_works(),
+			`<p style="margin:0;color:#5c5450">${m.if_you_can_read_this_better_livebox()}</p>`,
 		),
 	}),
 };

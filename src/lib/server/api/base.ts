@@ -176,7 +176,7 @@ export abstract class LiveboxBaseClient {
 			this.contextId = data.data.contextID;
 			try {
 				await this.getTime();
-				this.logger.debug("✅ Authenticated! Context ID:", this.contextId);
+				this.logger.debug("✅ Authenticated!");
 				return 200;
 			} catch (e) {
 				this.logger.warn("❌ Session verification failed:", e);

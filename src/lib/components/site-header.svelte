@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { ArrowLeftIcon } from "@lucide/svelte";
   import IconButton from "@zedensix/ui/blocks/icon-button";
   import { Button } from "@zedensix/ui/button";
@@ -19,7 +20,7 @@
       class="mx-2 hidden data-[orientation=vertical]:h-4 md:block"
     />
     {#if title.backHref}
-      <IconButton label="Retour" icon={ArrowLeftIcon} href={title.backHref} variant="ghost" />
+      <IconButton label={m.back()} icon={ArrowLeftIcon} href={title.backHref} variant="ghost" />
     {/if}
     <h1 class="truncate text-lg font-semibold md:text-base">{title.current}</h1>
     <div class="ms-auto flex items-center gap-2">

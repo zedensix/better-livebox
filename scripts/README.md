@@ -20,13 +20,16 @@ bun scripts/discover-api.ts --service Firewall --method getPortForwarding
 ### Environment Variables
 
 Set your Livebox password before running:
+
 ```bash
 export LIVEBOX_PASSWORD='your-password-here'
 ```
 
 ### Output
 
-The script generates three files in `scripts/output/`. They hold your router's raw answers (public IP, serial number, MAC addresses, device names), so git ignores them: don't share them as is.
+The script generates three files in `scripts/output/`. They hold your router's
+raw answers (public IP, serial number, MAC addresses, device names), so git
+ignores them: don't share them as is.
 
 1. **discovery-results.json** - Full JSON results with all data
 2. **discovered-types.ts** - TypeScript type definitions ready to use
@@ -43,6 +46,7 @@ Edit `KNOWN_SERVICES` array in the script to add more endpoints to test:
 ## Tips for Discovery
 
 Common Livebox service patterns:
+
 - `NMC.*` - Network Management Center services
 - `DeviceInfo.*` - Device and system information
 - `Firewall.*` - Firewall and port configuration
@@ -51,6 +55,7 @@ Common Livebox service patterns:
 - `VoiceService.*` - VoIP/phone services
 
 Common methods:
+
 - `get` - Retrieve current configuration/status
 - `set` - Update configuration
 - `getDevices` - List devices

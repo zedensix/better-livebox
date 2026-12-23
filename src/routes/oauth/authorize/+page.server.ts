@@ -7,6 +7,7 @@ import {
 	redirectWith,
 	SCOPES,
 } from "#lib/oauth.ts";
+import * as m from "#lib/paraglide/messages.js";
 import { signedInUser } from "#lib/server/auth/guard.ts";
 import { createCode, fetchClient } from "#lib/server/oauth/store.ts";
 
@@ -16,7 +17,7 @@ const checked = async (params: URLSearchParams, origin: string) => {
 	const client = await fetchClient(request.clientId);
 	if (typeof client === "string") return client;
 	if (!declaresRedirect(client.redirectUris, request.redirectUri)) {
-		return "Cette adresse de retour n'est pas déclarée par l'application.";
+		return m.the_application_doesnt_declare_this_redirect_address();
 	}
 	const asked = parseScopes(params.get("scope"));
 	return { request, client, scopes: asked.length ? asked : [...SCOPES] };

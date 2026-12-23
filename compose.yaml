@@ -1,10 +1,14 @@
 services:
   app:
+    image: docker.io/zedensix/better-livebox:latest
     build: .
     restart: unless-stopped
     environment:
       - AUTH_SECRET=${AUTH_SECRET:?Set AUTH_SECRET (openssl rand -base64 32)}
       - ORIGIN=${ORIGIN-}
+      # Passed on only when set.
+      - LIVEBOX_URL
+      - ADMIN_PASSWORD
     volumes:
       - data:/data
     ports:

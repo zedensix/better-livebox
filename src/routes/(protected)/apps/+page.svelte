@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
+  import { getLocale } from "#lib/paraglide/runtime.js";
   import { page } from "$app/state";
   import { enhance } from "$app/forms";
   import { BotIcon, KeyRoundIcon, PlusIcon, TrashIcon, TriangleAlertIcon } from "@lucide/svelte";
@@ -18,34 +20,33 @@
   let created = $state<{ name: string; clientId: string; clientSecret: string } | null>(null);
 
   setPageTitle("Applications", undefined, [
-    { label: "Nouvelle application", icon: PlusIcon, onSelect: () => (creating = true), primary: true },
+    { label: m.new_application(), icon: PlusIcon, onSelect: () => (creating = true), primary: true },
   ]);
 
   const fields: FormField[] = [
-    { name: "name", label: "Nom", placeholder: "LocalAssistant", required: true },
+    { name: "name", label: m.name(), placeholder: "LocalAssistant", required: true },
     {
       name: "scopes",
       type: "checkboxes",
-      label: "Accès",
+      label: m.access(),
       options: [
-        { value: "livebox:read", label: "Lecture", description: "État, appareils et réglages" },
-        { value: "livebox:write", label: "Écriture", description: "Wi-Fi, ports, DHCP, pare-feu, appareils" },
+        { value: "livebox:read", label: m.read(), description: m.status_devices_and_settings() },
+        { value: "livebox:write", label: m.write(), description: m.wi_fi_ports_dhcp_firewall_devices() },
       ],
     },
   ];
 
   const date = (at: number | null) =>
-    at ? new Date(at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "jamais";
+    at ? new Date(at).toLocaleString(getLocale(), { dateStyle: "medium", timeStyle: "short" }) : m.never_lowercase();
 
-  const SCOPE_LABELS: Record<string, string> = { "livebox:read": "Lecture", "livebox:write": "Écriture" };
+  const SCOPE_LABELS: Record<string, string> = { "livebox:read": m.read(), "livebox:write": m.write() };
 </script>
 
 {#if !data.serviceAvailable}
   <Card.Root class="border-destructive/40">
     <Card.Content class="text-destructive flex gap-2 text-sm">
       <TriangleAlertIcon class="size-4 shrink-0" />
-      ADMIN_PASSWORD n'est pas défini : l'API et le serveur MCP ne peuvent pas joindre la Livebox
-      tant qu'il ne l'est pas.
+      {m.admin_password_isnt_set_the_api_and()}
     </Card.Content>
   </Card.Root>
 {/if}
@@ -54,9 +55,9 @@
   <Card.Header>
     <Card.Title>Applications</Card.Title>
     <Card.Description>
-      Identifiants OAuth 2 (client_credentials) pour l'API REST et le serveur MCP. Jeton sur
-      <code class="text-xs">{page.url.origin}/oauth/token</code>, endpoints décrits dans la
-      <a class="underline" href="/api/docs">documentation de l'API</a>.
+      {m.applications_description()}
+      <code class="text-xs">{page.url.origin}/oauth/token</code>
+      <a class="underline" href="/api/docs">{m.api_documentation()}</a>
     </Card.Description>
   </Card.Header>
   <Card.Content class="grid gap-3">
@@ -67,7 +68,7 @@
           <span class="font-medium">{app.name}</span>
           <code class="text-muted-foreground truncate text-xs">{app.clientId}</code>
           <span class="text-muted-foreground text-xs">
-            Créée le {date(app.createdAt)} · dernière utilisation : {date(app.lastUsedAt)}
+            {m.created_and_last_used({ created: date(app.createdAt), used: date(app.lastUsedAt) })}
           </span>
         </div>
         <div class="flex gap-1">
@@ -78,17 +79,17 @@
         <form
           method="POST"
           action="?/deleteApp"
-          use:enhance={enhanceToast({ loading: "Suppression", success: "Application supprimée." })}
+          use:enhance={enhanceToast({ loading: m.deleting(), success: m.application_deleted() })}
         >
           <input type="hidden" name="id" value={app.id} />
-          <Button type="submit" variant="ghost" size="icon" aria-label="Supprimer {app.name}">
+          <Button type="submit" variant="ghost" size="icon" aria-label={m.delete_named({ name: app.name })}>
             <TrashIcon />
           </Button>
         </form>
       </div>
     {:else}
-      <EmptyState icon={KeyRoundIcon} title="Aucune application" subtitle="Créez-en une pour obtenir un client id et un secret.">
-        <Button onclick={() => (creating = true)}><PlusIcon />Nouvelle application</Button>
+      <EmptyState icon={KeyRoundIcon} title={m.no_applications()} subtitle={m.create_one_to_get_a_client_id()}>
+        <Button onclick={() => (creating = true)}><PlusIcon />{m.new_application()}</Button>
       </EmptyState>
     {/each}
   </Card.Content>
@@ -96,10 +97,9 @@
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Assistants connectés</Card.Title>
+    <Card.Title>{m.connected_assistants()}</Card.Title>
     <Card.Description>
-      Applications IA connectées au serveur MCP <code class="text-xs">{page.url.origin}/mcp</code>
-      après votre accord.
+      {m.connected_assistants_description()} <code class="text-xs">{page.url.origin}/mcp</code>
     </Card.Description>
   </Card.Header>
   <Card.Content class="grid gap-3">
@@ -110,30 +110,30 @@
           <span class="font-medium">{client.clientName}</span>
           <span class="text-muted-foreground truncate text-xs">{new URL(client.clientId).host}</span>
           <span class="text-muted-foreground text-xs">
-            Connecté le {date(client.createdAt)} · dernière utilisation : {date(client.lastUsedAt)}
+            {m.connected_and_last_used({ connected: date(client.createdAt), used: date(client.lastUsedAt) })}
           </span>
         </div>
         <form
           method="POST"
           action="?/revokeClient"
-          use:enhance={enhanceToast({ loading: "Révocation", success: "Accès retiré." })}
+          use:enhance={enhanceToast({ loading: m.revoking(), success: m.access_revoked() })}
         >
           <input type="hidden" name="clientId" value={client.clientId} />
-          <Button type="submit" variant="outline" size="sm">Retirer l'accès</Button>
+          <Button type="submit" variant="outline" size="sm">{m.revoke_access()}</Button>
         </form>
       </div>
     {:else}
-      <p class="text-muted-foreground text-sm">Aucun assistant connecté.</p>
+      <p class="text-muted-foreground text-sm">{m.no_assistant_connected()}</p>
     {/each}
   </Card.Content>
 </Card.Root>
 
-<ResponsiveSheet bind:open={creating} title="Nouvelle application">
+<ResponsiveSheet bind:open={creating} title={m.new_application()}>
   <Form
     {fields}
     action="?/create"
     values={{ scopes: ["livebox:read"] }}
-    messages={{ submit: "Créer", loading: "Création", success: "Application créée." }}
+    messages={{ submit: m.create(), loading: m.creating(), success: m.application_created() }}
     onsuccess={(result) => {
       created = result?.created as typeof created;
       creating = false;
@@ -143,14 +143,14 @@
 
 <ResponsiveSheet
   bind:open={() => created !== null, (open) => { if (!open) created = null; }}
-  title="Identifiants de {created?.name}"
-  description="Le secret ne sera plus affiché : copiez-le maintenant."
+  title={m.credentials_of({ name: created?.name ?? "" })}
+  description={m.the_secret_wont_be_shown_again_copy()}
 >
   {#if created}
     <div class="grid gap-4">
       <CopyField label="Client ID" value={created.clientId} />
       <CopyField label="Client secret" value={created.clientSecret} />
-      <Button onclick={() => (created = null)}>J'ai copié le secret</Button>
+      <Button onclick={() => (created = null)}>{m.i_copied_the_secret()}</Button>
     </div>
   {/if}
 </ResponsiveSheet>

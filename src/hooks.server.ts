@@ -6,12 +6,14 @@ import {
 } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 import { Logger } from "#lib/logger.ts";
+import { paraglideMiddleware } from "#lib/paraglide/server.js";
 import { getAuth } from "#lib/server/auth/auth.ts";
 import { announceSetup } from "#lib/server/auth/setup.ts";
 import { migrateDb } from "#lib/server/db/database.ts";
 import { authSecret } from "#lib/server/secrets.ts";
 import { serviceClient } from "#lib/server/service-client.ts";
 import { building } from "$app/env";
+import { APP_VERSION } from "$app/env/private";
 
 // Public, or authenticated by an OAuth bearer token instead of an account session.
 const publicPatterns = [
@@ -27,6 +29,7 @@ const publicPatterns = [
 const logger = new Logger("Hooks");
 
 export const init: ServerInit = () => {
+	logger.info(`Better Livebox ${APP_VERSION}`);
 	authSecret();
 	migrateDb();
 	announceSetup();
@@ -52,6 +55,15 @@ const requestLog: Handle = async ({ event, resolve }) => {
 	}
 	return res;
 };
+
+// The cookie the language picker sets, then the browser's own languages.
+const locale: Handle = ({ event, resolve }) =>
+	paraglideMiddleware(event.request, ({ locale }) =>
+		resolve(event, {
+			transformPageChunk: ({ html }) =>
+				html.replace('<html lang="en"', `<html lang="${locale}"`),
+		}),
+	);
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -95,4 +107,4 @@ const authentication: Handle = async ({ event, resolve }) => {
 	return svelteKitHandler({ event, resolve, auth, building });
 };
 
-export const handle = sequence(requestLog, csrf, authentication);
+export const handle = sequence(requestLog, locale, csrf, authentication);

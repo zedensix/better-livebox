@@ -42,3 +42,4 @@ coverage
 *.md
 !README.md
 .npmrc
+project.inlang/cache

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { page } from "$app/state";
   import { EllipsisVerticalIcon, LogOutIcon, UserRoundIcon } from "@lucide/svelte";
   import * as Avatar from "@zedensix/ui/avatar";
@@ -50,11 +51,11 @@
       >
         <DropdownMenu.Item>
           {#snippet child({ props })}
-            <a {...props} href="/settings/account"><UserRoundIcon />Compte</a>
+            <a {...props} href="/settings/account"><UserRoundIcon />{m.account()}</a>
           {/snippet}
         </DropdownMenu.Item>
         <DropdownMenu.Item onSelect={() => signOutForm?.requestSubmit()}>
-          <LogOutIcon />Déconnexion
+          <LogOutIcon />{m.sign_out_menu()}
         </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Root>

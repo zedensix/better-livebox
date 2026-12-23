@@ -5,6 +5,7 @@ import {
 } from "#lib/constants/device-types.ts";
 import { protocolOf } from "#lib/nat.ts";
 import type { Scope } from "#lib/oauth.ts";
+import * as m from "#lib/paraglide/messages.js";
 import type { LiveboxClient } from "#lib/server/api/index.ts";
 import type { PortForwardingRule } from "#lib/server/api/types.ts";
 import { runDiagnostics } from "#lib/server/diagnostics.ts";
@@ -37,11 +38,13 @@ const level = z.enum(["Low", "Medium", "High", "Custom"]);
 const ssid = z
 	.string()
 	.min(1)
-	.refine((value) => Buffer.byteLength(value) <= 32, "32 octets au plus.")
+	.refine((value) => Buffer.byteLength(value) <= 32, {
+		error: () => m.ssid_too_long(),
+	})
 	.describe("Network name, 32 bytes at most");
 const wifiPassword = z
 	.string()
-	.regex(/^[\x20-\x7e]{8,63}$/, "De 8 à 63 caractères sans accent.")
+	.regex(/^[\x20-\x7e]{8,63}$/, { error: () => m.wifi_password_invalid() })
 	.describe("8 to 63 plain ASCII characters");
 const ruleName = /^[\w .-]+$/;
 const ruleFields = {
@@ -435,7 +438,7 @@ export const operations: Operation[] = [
 			if (current.Origin !== "webui") {
 				throw new OperationError(
 					409,
-					`La règle ${id} appartient à ${current.Origin} : elle ne se modifie pas ici.`,
+					m.rule_owned({ id, origin: current.Origin }),
 				);
 			}
 			if (rule.description === current.Description) {
@@ -446,14 +449,14 @@ export const operations: Operation[] = [
 			if (!ruleName.test(rule.description)) {
 				throw new OperationError(
 					400,
-					"Le nom d'une règle prend des lettres sans accent, des chiffres, des espaces, des points et des tirets.",
+					m.a_rules_name_takes_letters_without_accents(),
 				);
 			}
 			const rules = Object.values(await client.getPortForwarding());
 			if (rules.some((other) => other.Description === rule.description)) {
 				throw new OperationError(
 					409,
-					`Une règle ${rule.description} existe déjà.`,
+					m.rule_exists({ name: rule.description }),
 				);
 			}
 			await client.deletePortForwarding(id, current.DestinationIPAddress);
@@ -582,13 +585,16 @@ export const operations: Operation[] = [
 			if (first <= network || last >= broadcast || first > last) {
 				throw new OperationError(
 					400,
-					`La plage doit être croissante et rester dans ${lan.Address}/${lan.Netmask}.`,
+					m.range_outside_network({
+						address: lan.Address,
+						netmask: lan.Netmask,
+					}),
 				);
 			}
 			if (router >= first && router <= last) {
 				throw new OperationError(
 					400,
-					`La plage ne peut pas contenir la Livebox elle-même (${lan.Address}).`,
+					m.range_contains_livebox({ address: lan.Address }),
 				);
 			}
 			await client.setLanConfig({

@@ -1,4 +1,4 @@
-FROM oven/bun:1 AS builder
+FROM docker.io/oven/bun:1 AS builder
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ RUN bun run build
 
 # No Bun, no node_modules: @sveltejs/adapter-bun compiles the app (Bun
 # runtime embedded) into the single self-contained /app/build/server binary.
-FROM debian:bookworm-slim AS runner
+FROM docker.io/library/debian:bookworm-slim AS runner
 
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends ca-certificates wget \
@@ -37,6 +37,8 @@ ENV DATA_PATH=/data/better-livebox.sqlite
 
 EXPOSE 3000
 
+ARG APP_VERSION=""
+ENV APP_VERSION=$APP_VERSION
 ENV HOST=0.0.0.0
 ENV BODY_SIZE_LIMIT=2M
 ENV PORT=3000

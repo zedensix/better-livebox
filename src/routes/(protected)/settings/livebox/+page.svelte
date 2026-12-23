@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { PowerIcon, TriangleAlertIcon } from "@lucide/svelte";
   import * as Card from "@zedensix/ui/card";
   import Form, { type FormField } from "@zedensix/ui/components/form";
@@ -10,12 +11,12 @@
   setPageTitle("Livebox", "/settings");
 
   const fields: FormField[] = [
-    { name: "url", type: "url", label: "Adresse de la Livebox", required: true },
+    { name: "url", type: "url", label: m.livebox_address(), required: true },
     {
       name: "password",
       type: "password",
-      label: "Mot de passe administrateur",
-      description: "Vérifié auprès de la Livebox, puis stocké chiffré.",
+      label: m.administrator_password(),
+      description: m.checked_with_the_livebox_then_stored_encrypted(),
       autocomplete: "off",
       required: true,
     },
@@ -26,30 +27,29 @@
   <Card.Root class="border-destructive/40">
     <Card.Content class="text-destructive flex gap-2 text-sm">
       <TriangleAlertIcon class="size-4 shrink-0" />
-      La Livebox ne répond pas ou refuse le mot de passe enregistré. Vérifiez qu'elle est allumée, ou corrigez les
-      réglages ci-dessous.
+      {m.the_livebox_doesnt_answer_or_refuses_the()}
     </Card.Content>
   </Card.Root>
 {/if}
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Accès à la Livebox</Card.Title>
+    <Card.Title>{m.livebox_access()}</Card.Title>
     <Card.Description>
-      Better Livebox se connecte à la Livebox avec ce compte administrateur pour toutes les pages, l'API et le serveur MCP.
+      {m.better_livebox_signs_in_to_the_livebox()}
     </Card.Description>
   </Card.Header>
   <Card.Content>
     {#if data.pinned}
       <p class="text-muted-foreground text-sm">
-        Les variables LIVEBOX_URL ou ADMIN_PASSWORD fixent ces réglages sur ce serveur.
+        {m.livebox_settings_pinned()}
       </p>
     {:else}
       <Form
         {fields}
         action="?/save"
         values={{ url: data.url }}
-        messages={{ submit: "Enregistrer", loading: "Connexion à la Livebox", success: "Livebox reliée." }}
+        messages={{ submit: m.save(), loading: m.connecting_to_the_livebox(), success: m.livebox_linked() }}
       />
     {/if}
   </Card.Content>
@@ -57,18 +57,18 @@
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Redémarrage</Card.Title>
-    <Card.Description>Internet, le Wi-Fi, le téléphone et la TV sont coupés pendant quelques minutes.</Card.Description>
+    <Card.Title>{m.restart_title()}</Card.Title>
+    <Card.Description>{m.internet_wi_fi_phone_and_tv_are()}</Card.Description>
   </Card.Header>
   <Card.Content>
     <ConfirmAction
       action="?/reboot"
-      label="Redémarrer"
+      label={m.restart()}
       icon={PowerIcon}
-      title="Redémarrer la Livebox ?"
-      description="Toute la maison perd internet pendant quelques minutes, cette page comprise."
-      loading="Envoi de la demande"
-      success="La Livebox redémarre."
+      title={m.restart_the_livebox()}
+      description={m.the_whole_house_loses_internet_for_a()}
+      loading={m.sending_the_request()}
+      success={m.the_livebox_is_restarting()}
       disabled={!data.reachable}
     />
   </Card.Content>

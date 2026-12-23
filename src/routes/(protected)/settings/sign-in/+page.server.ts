@@ -1,5 +1,6 @@
 import { fail } from "@sveltejs/kit";
 import { z } from "zod";
+import * as m from "#lib/paraglide/messages.js";
 import { publicOrigin } from "#lib/server/auth/auth.ts";
 import { signedInUser } from "#lib/server/auth/guard.ts";
 import {
@@ -28,13 +29,17 @@ const providerSchema = z.object({
 	name: z
 		.string()
 		.trim()
-		.min(1, "Nommez le fournisseur, comme Pangolin ou Google.")
+		.min(1, { error: () => m.name_the_provider_like_pangolin_or_google() })
 		.max(40),
 	discoveryUrl: z.url({
 		protocol: /^https?$/,
-		error: "Saisissez l'URL de découverte du fournisseur.",
+		error: () => m.enter_the_providers_discovery_url(),
 	}),
-	clientId: z.string().trim().min(1, "Saisissez le client ID.").max(300),
+	clientId: z
+		.string()
+		.trim()
+		.min(1, { error: () => m.enter_the_client_id() })
+		.max(300),
 	clientSecret: z.string().max(500).optional(),
 	enabled: z.stringbool().default(false),
 });
@@ -49,9 +54,9 @@ async function checkDiscovery(url: string): Promise<string | undefined> {
 		};
 		return typeof document.authorization_endpoint === "string"
 			? undefined
-			: "Cette URL n'est pas un document de découverte OpenID.";
+			: m.this_url_isnt_an_openid_discovery_document();
 	} catch {
-		return "L'URL de découverte ne répond pas. Elle finit en général par /.well-known/openid-configuration.";
+		return m.the_discovery_url_doesnt_answer_it_usually();
 	}
 }
 
@@ -79,8 +84,7 @@ export const actions = {
 			!email
 		) {
 			return fail(400, {
-				error:
-					"Les liens et codes par e-mail demandent un serveur SMTP : configurez-le d'abord.",
+				error: m.email_links_and_codes_need_an_smtp(),
 			});
 		}
 		const next = {
@@ -92,8 +96,7 @@ export const actions = {
 		};
 		if (usableMethods(user.id, next).length === 0) {
 			return fail(400, {
-				error:
-					"Vous vous enfermeriez dehors : ajoutez une passkey ou connectez-vous une fois en SSO avant de couper ça.",
+				error: m.you_would_lock_yourself_out_add_a(),
 			});
 		}
 		setSetting("passwordSignIn", next.password);
@@ -113,7 +116,7 @@ export const actions = {
 		);
 		if (!existing && !parsed.data.clientSecret) {
 			return fail(400, {
-				errors: { clientSecret: ["Saisissez le client secret."] },
+				errors: { clientSecret: [m.enter_the_client_secret()] },
 			});
 		}
 		const discoveryProblem = await checkDiscovery(parsed.data.discoveryUrl);
@@ -144,8 +147,7 @@ export const actions = {
 		const user = signedInUser(locals);
 		if (!("id" in user)) return user;
 		const parsed = parseForm(providerIdSchema, await request.formData());
-		if (!parsed.success)
-			return fail(400, { error: "Choisissez un fournisseur." });
+		if (!parsed.success) return fail(400, { error: m.choose_a_provider() });
 		const providers = getSetting("ssoProviders").map((provider) =>
 			provider.id === parsed.data.id
 				? { ...provider, enabled: !provider.enabled }
@@ -159,8 +161,7 @@ export const actions = {
 		};
 		if (usableMethods(user.id, next).length === 0) {
 			return fail(400, {
-				error:
-					"C'est votre seule façon de vous connecter : réactivez une autre méthode d'abord.",
+				error: m.last_sign_in_method(),
 			});
 		}
 		setSetting("ssoProviders", providers);
@@ -170,8 +171,7 @@ export const actions = {
 		const user = signedInUser(locals);
 		if (!("id" in user)) return user;
 		const parsed = parseForm(providerIdSchema, await request.formData());
-		if (!parsed.success)
-			return fail(400, { error: "Choisissez un fournisseur." });
+		if (!parsed.success) return fail(400, { error: m.choose_a_provider() });
 		const remaining = getSetting("ssoProviders").filter(
 			(provider) => provider.id !== parsed.data.id,
 		);
@@ -183,8 +183,7 @@ export const actions = {
 		};
 		if (usableMethods(user.id, next).length === 0) {
 			return fail(400, {
-				error:
-					"C'est votre seule façon de vous connecter : réactivez une autre méthode d'abord.",
+				error: m.last_sign_in_method(),
 			});
 		}
 		setSetting("ssoProviders", remaining);

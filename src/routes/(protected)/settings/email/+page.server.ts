@@ -1,5 +1,6 @@
 import { fail } from "@sveltejs/kit";
 import { z } from "zod";
+import * as m from "#lib/paraglide/messages.js";
 import { signedInUser } from "#lib/server/auth/guard.ts";
 import {
 	enabledMethods,
@@ -18,11 +19,10 @@ const smtpSchema = z.object({
 	host: z
 		.string()
 		.trim()
-		.min(1, "Saisissez l'hôte SMTP.")
-		.regex(
-			/^[a-zA-Z0-9.-]+$/,
-			"Saisissez un nom d'hôte, comme smtp.example.com.",
-		),
+		.min(1, { error: () => m.enter_the_smtp_host() })
+		.regex(/^[a-zA-Z0-9.-]+$/, {
+			error: () => m.enter_a_host_name_like_smtp_example(),
+		}),
 	port: z.coerce.number().int().min(1).max(65_535),
 	security: z.enum(smtpSecurityModes),
 	username: z.string().trim().max(200).default(""),
@@ -31,8 +31,12 @@ const smtpSchema = z.object({
 		.string()
 		.trim()
 		.toLowerCase()
-		.pipe(z.email("Saisissez un e-mail valide.")),
-	fromName: z.string().trim().min(1, "Saisissez un nom d'expéditeur.").max(80),
+		.pipe(z.email({ error: () => m.enter_a_valid_email() })),
+	fromName: z
+		.string()
+		.trim()
+		.min(1, { error: () => m.enter_a_sender_name() })
+		.max(80),
 });
 
 export const load = () => {
@@ -66,25 +70,24 @@ export const actions = {
 		return { saved: true };
 	},
 	test: async ({ locals }) => {
-		if (!locals.user) return fail(401, { error: "Reconnectez-vous." });
+		if (!locals.user) return fail(401, { error: m.sign_in_again() });
 		if (!getSetting("smtp"))
-			return fail(400, { error: "Enregistrez d'abord les réglages SMTP." });
+			return fail(400, { error: m.save_the_smtp_settings_first() });
 		try {
 			await deliver(emails.test(locals.user.email));
 		} catch (error) {
 			return fail(502, {
-				error: `Le serveur SMTP a refusé : ${(error as Error).message}`,
+				error: m.smtp_refused({ error: (error as Error).message }),
 			});
 		}
 		return { sent: locals.user.email };
 	},
 	remove: ({ locals }) => {
-		if (!locals.user) return fail(401, { error: "Reconnectez-vous." });
+		if (!locals.user) return fail(401, { error: m.sign_in_again() });
 		const next = { ...enabledMethods(), magicLink: false, emailCode: false };
 		if (usableMethods(locals.user.id, next).length === 0) {
 			return fail(400, {
-				error:
-					"L'e-mail est votre seule façon de vous connecter : réactivez une autre méthode d'abord.",
+				error: m.email_is_your_only_way_to_sign(),
 			});
 		}
 		setSetting("smtp", null);

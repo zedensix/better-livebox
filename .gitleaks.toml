@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Translations: words like password next to message keys look like secrets"
+paths = ['''^messages/''']

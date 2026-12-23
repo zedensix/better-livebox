@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
   import BottomNav from "@zedensix/ui/blocks/bottom-nav";
   import NavCards from "@zedensix/ui/blocks/nav-cards";
@@ -11,7 +12,7 @@
 
   let { children, data } = $props();
 
-  // The bottom bar's "Plus" opens a drawer instead of a page.
+  // The bottom bar's m.more() opens a drawer instead of a page.
   let moreOpen = $state(false);
   beforeNavigate((navigation) => {
     if (navigation.type === "link" && navigation.to?.url.pathname === "/more" && innerWidth < 768) {
@@ -36,7 +37,7 @@
   </Sidebar.Inset>
 </Sidebar.Provider>
 <BottomNav items={bottomNav} isActive={isBottomNavActive} label="Navigation" />
-<ResponsiveSheet bind:open={moreOpen} title="Plus">
+<ResponsiveSheet bind:open={moreOpen} title={m.more()}>
   <div class="grid gap-4 pb-4">
     <NavCards tabs={moreTabs} />
     <NavCards tabs={settingsTabs} />
@@ -46,14 +47,14 @@
   appName="Better Livebox"
   storageKey="better-livebox-install-prompt"
   messages={{
-    description: "Ajoutez Better Livebox à votre écran d'accueil pour l'ouvrir comme une application.",
-    appleShare: "Touchez le bouton Partager de Safari.",
-    appleAdd: "Choisissez « Sur l'écran d'accueil ».",
-    menuOpen: "Ouvrez le menu du navigateur.",
-    menuInstall: "Choisissez « Installer l'application ».",
-    gotIt: "Compris",
-    install: "Installer",
-    notNow: "Plus tard",
+    description: m.add_better_livebox_to_your_home_screen(),
+    appleShare: m.tap_safaris_share_button(),
+    appleAdd: m.choose_add_to_home_screen(),
+    menuOpen: m.open_the_browsers_menu(),
+    menuInstall: m.choose_install_app(),
+    gotIt: m.got_it(),
+    install: m.install(),
+    notNow: m.not_now(),
   }}
 >
   {#snippet brand()}

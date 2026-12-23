@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { enhance } from "$app/forms";
   import { SendIcon, TrashIcon } from "@lucide/svelte";
   import { Button } from "@zedensix/ui/button";
@@ -9,40 +10,40 @@
 
   let { data } = $props();
 
-  setPageTitle("E-mail", "/settings");
+  setPageTitle(m.email(), "/settings");
 
   const fields: FormField[] = $derived([
-    { name: "host", label: "Hôte SMTP", placeholder: "smtp.example.com", required: true },
+    { name: "host", label: m.smtp_host(), placeholder: "smtp.example.com", required: true },
     { name: "port", type: "number", label: "Port", placeholder: "587", required: true },
     {
       name: "security",
       type: "segmented",
-      label: "Chiffrement",
+      label: m.encryption(),
       options: [
         { value: "starttls", label: "STARTTLS" },
         { value: "tls", label: "TLS" },
-        { value: "none", label: "Aucun" },
+        { value: "none", label: m.none() },
       ],
       span: "full",
     },
-    { name: "username", label: "Utilisateur", autocomplete: "off" },
+    { name: "username", label: m.username(), autocomplete: "off" },
     {
       name: "password",
       type: "password",
-      label: "Mot de passe",
+      label: m.password(),
       autocomplete: "off",
-      placeholder: data.smtp ? "Inchangé" : "",
+      placeholder: data.smtp ? m.unchanged() : "",
     },
-    { name: "fromAddress", type: "email", label: "E-mail d'expédition", required: true },
-    { name: "fromName", label: "Nom d'expédition", placeholder: "Better Livebox", required: true },
+    { name: "fromAddress", type: "email", label: m.sender_email(), required: true },
+    { name: "fromName", label: m.sender_name(), placeholder: "Better Livebox", required: true },
   ]);
 </script>
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Serveur SMTP</Card.Title>
+    <Card.Title>{m.smtp_server()}</Card.Title>
     <Card.Description>
-      Sert aux liens et codes de connexion par e-mail. Le mot de passe est stocké chiffré.
+      {m.used_for_sign_in_links_and_codes()}
     </Card.Description>
   </Card.Header>
   <Card.Content class="grid gap-6">
@@ -51,15 +52,15 @@
       action="?/save"
       columns={2}
       values={data.smtp ?? { port: "587", security: "starttls", fromName: "Better Livebox" }}
-      messages={{ submit: "Enregistrer", loading: "Enregistrement", success: "Réglages SMTP enregistrés." }}
+      messages={{ submit: m.save(), loading: m.saving(), success: m.smtp_settings_saved() }}
     />
     {#if data.smtp}
       <div class="flex flex-wrap gap-2 border-t pt-6">
-        <form method="POST" action="?/test" use:enhance={enhanceToast({ loading: "Envoi du test", success: "E-mail de test envoyé." })}>
-          <Button type="submit" variant="outline"><SendIcon />Envoyer un e-mail de test</Button>
+        <form method="POST" action="?/test" use:enhance={enhanceToast({ loading: m.sending_the_test(), success: m.test_email_sent() })}>
+          <Button type="submit" variant="outline"><SendIcon />{m.send_a_test_email()}</Button>
         </form>
-        <form method="POST" action="?/remove" use:enhance={enhanceToast({ loading: "Suppression", success: "SMTP retiré." })}>
-          <Button type="submit" variant="ghost"><TrashIcon />Retirer le SMTP</Button>
+        <form method="POST" action="?/remove" use:enhance={enhanceToast({ loading: m.deleting(), success: m.smtp_removed() })}>
+          <Button type="submit" variant="ghost"><TrashIcon />{m.remove_smtp()}</Button>
         </form>
       </div>
     {/if}

@@ -1,5 +1,6 @@
 import { fail } from "@sveltejs/kit";
 import { parseScopes } from "#lib/oauth.ts";
+import * as m from "#lib/paraglide/messages.js";
 import { signedInUser } from "#lib/server/auth/guard.ts";
 import {
 	createApp,
@@ -25,8 +26,8 @@ export const actions = {
 		const scopes = parseScopes(form.getAll("scopes").map(String).join(" "));
 		const errors: Record<string, string[]> = {};
 		if (!name || name.length > 64)
-			errors.name = ["Donnez-lui un nom (64 caractères au plus)."];
-		if (scopes.length === 0) errors.scopes = ["Choisissez au moins un accès."];
+			errors.name = [m.give_it_a_name_64_characters_at()];
+		if (scopes.length === 0) errors.scopes = [m.choose_at_least_one_access()];
 		if (Object.keys(errors).length) return fail(400, { errors });
 		const { app, clientSecret } = createApp(name, scopes);
 		return {

@@ -1,6 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
+import * as m from "#lib/paraglide/messages.js";
 import { getAuth } from "#lib/server/auth/auth.ts";
 import { safeRedirectTarget } from "#lib/server/auth/redirect.ts";
 import { enabledMethods } from "#lib/server/auth/sign-in-methods.ts";
@@ -16,10 +17,13 @@ const email = z
 	.string()
 	.trim()
 	.toLowerCase()
-	.pipe(z.email("Saisissez un e-mail valide."));
+	.pipe(z.email({ error: () => m.enter_a_valid_email() }));
 const passwordSchema = z.object({
 	email,
-	password: z.string().min(1, "Saisissez votre mot de passe.").max(128),
+	password: z
+		.string()
+		.min(1, { error: () => m.enter_your_password() })
+		.max(128),
 });
 const emailSchema = z.object({ email });
 const codeSchema = z.object({
@@ -27,13 +31,12 @@ const codeSchema = z.object({
 	code: z
 		.string()
 		.trim()
-		.regex(/^\d{3}[- ]?\d{3}$/, "Saisissez le code à 6 chiffres.")
+		.regex(/^\d{3}[- ]?\d{3}$/, { error: () => m.enter_the_6_digit_code() })
 		.transform((code) => code.replace(/[- ]/, "")),
 });
 const ssoSchema = z.object({ provider: z.string().min(1) });
 
-const turnedOff = () =>
-	fail(400, { error: "Cette méthode de connexion est désactivée." });
+const turnedOff = () => fail(400, { error: m.sign_in_method_off() });
 
 function mayEmail(recipient: string, client: string): boolean {
 	if (emailsPerRecipient.blocked(recipient) || emailsPerClient.blocked(client))
@@ -52,7 +55,7 @@ export const actions = {
 		const account = parsed.data.email;
 		const address = getClientAddress();
 		if (passwordAttempts.blocked(account) || addressAttempts.blocked(address)) {
-			return fail(429, { error: "Trop d'essais. Attendez 15 minutes." });
+			return fail(429, { error: m.too_many_tries_wait_15_minutes() });
 		}
 		try {
 			await getAuth().api.signInEmail({
@@ -67,7 +70,7 @@ export const actions = {
 				error:
 					error.status === "FORBIDDEN"
 						? error.message
-						: "E-mail ou mot de passe incorrect.",
+						: m.wrong_email_or_password(),
 			});
 		}
 		passwordAttempts.reset(account);
@@ -79,7 +82,7 @@ export const actions = {
 		if (!parsed.success) return fail(400, { errors: parsed.errors });
 		if (!mayEmail(parsed.data.email, getClientAddress())) {
 			return fail(429, {
-				error: "Trop d'e-mails demandés. Réessayez plus tard.",
+				error: m.too_many_emails_requested_try_again_later(),
 			});
 		}
 		try {
@@ -94,7 +97,7 @@ export const actions = {
 		} catch (error) {
 			if (!(error instanceof APIError)) throw error;
 			return fail(400, {
-				error: "Le lien n'a pas pu être envoyé. Réessayez dans une minute.",
+				error: m.the_link_couldnt_be_sent_try_again(),
 			});
 		}
 		return { linkSent: parsed.data.email };
@@ -105,7 +108,7 @@ export const actions = {
 		if (!parsed.success) return fail(400, { errors: parsed.errors });
 		if (!mayEmail(parsed.data.email, getClientAddress())) {
 			return fail(429, {
-				error: "Trop d'e-mails demandés. Réessayez plus tard.",
+				error: m.too_many_emails_requested_try_again_later(),
 			});
 		}
 		try {
@@ -116,7 +119,7 @@ export const actions = {
 		} catch (error) {
 			if (!(error instanceof APIError)) throw error;
 			return fail(400, {
-				error: "Le code n'a pas pu être envoyé. Réessayez dans une minute.",
+				error: m.the_code_couldnt_be_sent_try_again(),
 			});
 		}
 		return { codeSent: parsed.data.email };
@@ -132,7 +135,9 @@ export const actions = {
 			});
 		} catch (error) {
 			if (!(error instanceof APIError)) throw error;
-			return fail(400, { errors: { code: ["Ce code est faux ou a expiré."] } });
+			return fail(400, {
+				errors: { code: [m.this_code_is_wrong_or_has_expired()] },
+			});
 		}
 		throw redirect(303, safeRedirectTarget(url));
 	},
@@ -162,8 +167,7 @@ export const actions = {
 		}
 		if (!target) {
 			return fail(400, {
-				error:
-					"Le fournisseur n'a pas pu démarrer la connexion. Vérifiez sa configuration.",
+				error: m.the_provider_couldnt_start_the_sign_in(),
 			});
 		}
 		throw redirect(303, target, { external: true });

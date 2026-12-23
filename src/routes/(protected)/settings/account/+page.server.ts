@@ -2,6 +2,7 @@ import { fail } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { and, count, eq, ne } from "drizzle-orm";
 import { z } from "zod";
+import * as m from "#lib/paraglide/messages.js";
 import { brokenPasswordRules } from "#lib/password.ts";
 import { getAuth } from "#lib/server/auth/auth.ts";
 import {
@@ -31,13 +32,13 @@ export const load = async ({ request }) => {
 
 export const actions = {
 	changePassword: async ({ locals, request }) => {
-		if (!locals.user) return fail(401, { error: "Reconnectez-vous." });
+		if (!locals.user) return fail(401, { error: m.sign_in_again() });
 		const email = locals.user.email;
 		const schema = z
 			.object({
 				currentPassword: z
 					.string()
-					.min(1, "Saisissez votre mot de passe actuel."),
+					.min(1, { error: () => m.enter_your_current_password() }),
 				password: z.string(),
 				confirmPassword: z.string(),
 			})
@@ -49,7 +50,7 @@ export const actions = {
 					context.addIssue({
 						code: "custom",
 						path: ["confirmPassword"],
-						message: "Les mots de passe ne correspondent pas.",
+						message: m.the_passwords_dont_match(),
 					});
 				}
 			});
@@ -67,15 +68,15 @@ export const actions = {
 		} catch (error) {
 			if (!(error instanceof APIError)) throw error;
 			return fail(400, {
-				errors: { currentPassword: ["Mot de passe actuel incorrect."] },
+				errors: { currentPassword: [m.wrong_current_password()] },
 			});
 		}
 		return { changed: true };
 	},
 	deletePasskey: async ({ locals, request }) => {
-		if (!locals.user) return fail(401, { error: "Reconnectez-vous." });
+		if (!locals.user) return fail(401, { error: m.sign_in_again() });
 		const parsed = parseForm(passkeyIdSchema, await request.formData());
-		if (!parsed.success) return fail(400, { error: "Choisissez une passkey." });
+		if (!parsed.success) return fail(400, { error: m.choose_a_passkey() });
 		const others = getDb()
 			.select({ count: count() })
 			.from(passkey)
@@ -88,8 +89,7 @@ export const actions = {
 		);
 		if (usable.length === 0) {
 			return fail(400, {
-				error:
-					"C'est votre seule façon de vous connecter : gardez-la ou réactivez le mot de passe.",
+				error: m.last_passkey(),
 			});
 		}
 		await getAuth().api.deletePasskey({

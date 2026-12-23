@@ -223,6 +223,19 @@ export class Logger {
 		});
 	}
 
+	/** Logs a WARN message framed so it stands out in the server log. */
+	banner(lines: string[]) {
+		const width = Math.max(...lines.map((line) => line.length)) + 4;
+		this.warn(
+			[
+				"",
+				"#".repeat(width),
+				...lines.map((line) => `# ${line.padEnd(width - 4)} #`),
+				"#".repeat(width),
+			].join("\n"),
+		);
+	}
+
 	/**
 	 * Logs an ERROR level message to the console.
 	 * @param err The error to log.

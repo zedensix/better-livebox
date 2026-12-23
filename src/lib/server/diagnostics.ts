@@ -1,5 +1,6 @@
 import { Resolver } from "node:dns/promises";
 import { connect } from "node:net";
+import * as m from "#lib/paraglide/messages.js";
 import type { LiveboxClient } from "#lib/server/api/index.ts";
 import { formatUptime, ipv4ToNumber } from "#lib/utils.ts";
 
@@ -41,36 +42,43 @@ const CHECKS: {
 	{
 		id: "link",
 		group: "Internet",
-		title: "Liaison Orange",
+		get title() {
+			return m.orange_link();
+		},
 		run: async (client) => {
 			const wan = await client.getWanDetails();
 			if (isUp(wan.WanState)) {
-				return { status: "ok", detail: `Connectée en ${wan.LinkType}.` };
+				return {
+					status: "ok",
+					detail: m.connected_with({ link: wan.LinkType }),
+				};
 			}
 			return isUp(wan.LinkState)
 				? {
 						status: "error",
-						detail: `La ligne est là, mais la session ne s'ouvre pas (${wan.LastConnectionError || wan.ConnectionState}).`,
-						advice:
-							"Redémarrez la Livebox ; si ça persiste, appelez Orange au 3900.",
+						detail: m.session_failed({
+							error: wan.LastConnectionError || wan.ConnectionState,
+						}),
+						advice: m.restart_the_livebox_if_it_goes_on(),
 					}
 				: {
 						status: "error",
-						detail: "Aucun signal sur la ligne.",
-						advice:
-							"Vérifiez le câble fibre ou ADSL, puis les pannes signalées par Orange.",
+						detail: m.no_signal_on_the_line(),
+						advice: m.check_the_fibre_or_adsl_cable_then(),
 					};
 		},
 	},
 	{
 		id: "ipv4",
 		group: "Internet",
-		title: "Adresse IPv4 publique",
+		get title() {
+			return m.public_ipv4_address();
+		},
 		run: async (client) => {
 			const { IPAddress } = await client.getWanDetails();
 			return IPAddress
 				? { status: "ok", detail: IPAddress }
-				: { status: "error", detail: "Aucune adresse IPv4." };
+				: { status: "error", detail: m.no_ipv4_address() };
 		},
 	},
 	{
@@ -83,15 +91,17 @@ const CHECKS: {
 				? { status: "ok", detail: IPv6DelegatedPrefix || IPv6Address }
 				: {
 						status: "warning",
-						detail: "Aucune adresse IPv6.",
-						advice: "Internet marche quand même, en IPv4 seulement.",
+						detail: m.no_ipv6_address(),
+						advice: m.the_internet_still_works_over_ipv4_only(),
 					};
 		},
 	},
 	{
 		id: "dns",
 		group: "Internet",
-		title: "DNS de la Livebox",
+		get title() {
+			return m.livebox_dns();
+		},
 		run: async (client) => {
 			const { Address } = await client.getLANConfig();
 			const resolver = new Resolver({ timeout: TIMEOUT, tries: 1 });
@@ -102,21 +112,22 @@ const CHECKS: {
 			} catch {
 				return {
 					status: "error",
-					detail: `${Address} ne résout pas www.orange.fr.`,
-					advice:
-						"Les sites ne s'ouvrent pas par leur nom : redémarrez la Livebox, ou réglez un autre DNS sur vos appareils.",
+					detail: m.dns_failed({ address: Address, host: "www.orange.fr" }),
+					advice: m.sites_dont_open_by_name_restart_the(),
 				};
 			}
 			return {
 				status: "ok",
-				detail: `Répond en ${Math.round(performance.now() - start)} ms.`,
+				detail: m.answers_in({ time: Math.round(performance.now() - start) }),
 			};
 		},
 	},
 	{
 		id: "latency",
 		group: "Internet",
-		title: "Accès à internet",
+		get title() {
+			return m.internet_access();
+		},
 		run: async () => {
 			const time = await Promise.any(PUBLIC_HOSTS.map(connectionTime)).catch(
 				() => null,
@@ -124,95 +135,111 @@ const CHECKS: {
 			if (time === null) {
 				return {
 					status: "error",
-					detail: "Aucun serveur public ne répond depuis Better Livebox.",
+					detail: m.no_public_server_answers_from_better_livebox(),
 				};
 			}
 			return time > 100
 				? {
 						status: "warning",
-						detail: `Connexion en ${time} ms, c'est lent.`,
-						advice: "Un gros téléchargement sature peut-être la ligne.",
+						detail: m.connects_slowly({ time }),
+						advice: m.a_big_download_may_be_filling_the(),
 					}
-				: { status: "ok", detail: `Connexion en ${time} ms.` };
+				: { status: "ok", detail: m.connects_in({ time }) };
 		},
 	},
 	{
 		id: "wifi",
-		group: "Réseau local",
+		get group() {
+			return m.local_network();
+		},
 		title: "Wi-Fi",
 		run: async (client) => {
 			const wifi = await client.getWifiStatus();
 			if (!wifi.Enable) {
 				return {
 					status: "warning",
-					detail: "Le Wi-Fi est coupé.",
-					advice: "Réactivez-le depuis la page Wi-Fi.",
+					detail: m.the_wi_fi_is_off(),
+					advice: m.turn_it_back_on_from_the_wi(),
 				};
 			}
 			return wifi.Status
-				? { status: "ok", detail: "Activé et en service." }
+				? { status: "ok", detail: m.on_and_working() }
 				: {
 						status: "error",
-						detail: "Activé, mais il n'émet pas.",
-						advice: "Coupez puis réactivez le Wi-Fi, ou redémarrez la Livebox.",
+						detail: m.on_but_not_broadcasting(),
+						advice: m.turn_the_wi_fi_off_and_on(),
 					};
 		},
 	},
 	{
 		id: "dhcp",
-		group: "Réseau local",
-		title: "Adresses DHCP",
+		get group() {
+			return m.local_network();
+		},
+		get title() {
+			return m.dhcp_addresses();
+		},
 		run: async (client) => {
 			const pool = await client.getDHCPServerPool();
 			if (!pool.Enable) {
 				return {
 					status: "warning",
-					detail: "Le serveur DHCP est coupé.",
-					advice:
-						"Normal si un autre appareil, comme un Pi-hole, distribue les adresses.",
+					detail: m.the_dhcp_server_is_off(),
+					advice: m.fine_if_another_device_like_a_pi(),
 				};
 			}
 			const size =
 				ipv4ToNumber(pool.MaxAddress) - ipv4ToNumber(pool.MinAddress) + 1;
-			const detail = `${pool.LeaseNumberOfEntries} baux pour ${size} adresses.`;
+			const detail = m.leases_used({ leases: pool.LeaseNumberOfEntries, size });
 			return pool.LeaseNumberOfEntries >= size * 0.9
 				? {
 						status: "warning",
 						detail,
-						advice: "Agrandissez la plage sur la page DHCP.",
+						advice: m.widen_the_range_on_the_dhcp_page(),
 					}
 				: { status: "ok", detail };
 		},
 	},
 	{
 		id: "firewall",
-		group: "Sécurité",
-		title: "Pare-feu",
+		get group() {
+			return m.security();
+		},
+		get title() {
+			return m.firewall();
+		},
 		run: async (client) => {
 			const [ipv4, ipv6] = await Promise.all([
 				client.getFirewallLevel(),
 				client.getFirewallIPv6Level(),
 			]);
 			const names = {
-				Low: "faible",
-				Medium: "moyen",
-				High: "élevé",
-				Custom: "personnalisé",
+				Low: m.level_low(),
+				Medium: m.level_medium(),
+				High: m.level_high(),
+				Custom: m.level_custom(),
 			};
-			const detail = `IPv4 ${names[ipv4] ?? ipv4}, IPv6 ${names[ipv6] ?? ipv6}.`;
+			const detail = m.firewall_levels({
+				ipv4: names[ipv4] ?? ipv4,
+				ipv6: names[ipv6] ?? ipv6,
+			});
 			return ipv4 === "Low" || ipv6 === "Low"
 				? {
 						status: "warning",
 						detail,
-						advice: "Passez au niveau moyen, le réglage d'origine.",
+						advice: m.switch_to_medium_the_default(),
 					}
 				: { status: "ok", detail };
 		},
 	},
 	{
 		id: "exposure",
-		group: "Sécurité",
-		title: "Ouverture sur internet",
+		get group() {
+			return m.security();
+		},
+		get title() {
+			return m.exposure_to_the_internet();
+		},
 		run: async (client) => {
 			const [rules, dmz, upnp] = await Promise.all([
 				client.getPortForwarding(),
@@ -221,12 +248,12 @@ const CHECKS: {
 			]);
 			const host = Object.values(dmz).find((rule) => rule.Enable);
 			const open = Object.values(rules).filter((rule) => rule.Enable).length;
-			const detail = `${open} ${open > 1 ? "redirections actives" : "redirection active"}, UPnP ${upnp.Enable ? "activé" : "coupé"}.`;
+			const detail = `${m.active_rules({ count: open })}, ${upnp.Enable ? m.upnp_on() : m.upnp_off()}.`;
 			return host
 				? {
 						status: "warning",
-						detail: `${host.DestinationIPAddress} est en DMZ, entièrement exposé. ${detail}`,
-						advice: "Retirez la DMZ et ne redirigez que les ports nécessaires.",
+						detail: `${m.exposed_by_dmz({ address: host.DestinationIPAddress })} ${detail}`,
+						advice: m.remove_the_dmz_and_forward_only_the(),
 					}
 				: { status: "ok", detail };
 		},
@@ -234,19 +261,23 @@ const CHECKS: {
 	{
 		id: "uptime",
 		group: "Livebox",
-		title: "Stabilité",
+		get title() {
+			return m.stability();
+		},
 		run: async (client) => {
 			const [{ UpTime }, reboots] = await Promise.all([
 				client.getDeviceInfo(),
 				client.getRebootInfo(),
 			]);
-			const detail = `Allumée depuis ${formatUptime(UpTime)}, ${reboots.WatchdogRebootCounter} redémarrage(s) sur plantage au total.`;
+			const detail = m.up_since({
+				uptime: formatUptime(UpTime),
+				count: reboots.WatchdogRebootCounter,
+			});
 			return UpTime < 3600
 				? {
 						status: "warning",
 						detail,
-						advice:
-							"Elle vient de redémarrer : si ce n'est pas vous, surveillez l'alimentation.",
+						advice: m.it_has_just_restarted_if_that_wasnt(),
 					}
 				: { status: "ok", detail };
 		},
@@ -254,7 +285,9 @@ const CHECKS: {
 	{
 		id: "memory",
 		group: "Livebox",
-		title: "Mémoire",
+		get title() {
+			return m.memory();
+		},
 		run: async (client) => {
 			const memory = await client.getMemoryStatus();
 			const free = memory.Free + memory.Buffered + memory.Cached;
@@ -262,10 +295,10 @@ const CHECKS: {
 			return used > 90
 				? {
 						status: "warning",
-						detail: `${used} % utilisée.`,
-						advice: "Un redémarrage la libère.",
+						detail: m.memory_used_percent({ percent: used }),
+						advice: m.a_restart_frees_it(),
 					}
-				: { status: "ok", detail: `${used} % utilisée.` };
+				: { status: "ok", detail: m.memory_used_percent({ percent: used }) };
 		},
 	},
 ];
@@ -283,7 +316,9 @@ export function runDiagnostics(client: LiveboxClient): Promise<Check[]> {
 					group,
 					title,
 					status: "unknown" as const,
-					detail: `Vérification impossible : ${error instanceof Error ? error.message : String(error)}`,
+					detail: m.check_failed({
+						error: error instanceof Error ? error.message : String(error),
+					}),
 				};
 			}
 		}),

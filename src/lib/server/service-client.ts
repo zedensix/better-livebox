@@ -1,3 +1,4 @@
+import * as m from "#lib/paraglide/messages.js";
 import {
 	createLiveboxClient,
 	type LiveboxClient,
@@ -31,10 +32,10 @@ export async function tryLiveboxSignIn(
 		);
 		if (code === 200) return undefined;
 		return code === 401
-			? "La Livebox refuse ce mot de passe."
-			: `La Livebox a répondu ${code}.`;
+			? m.the_livebox_refuses_this_password()
+			: m.livebox_answered({ code });
 	} catch {
-		return `Impossible de joindre la Livebox à ${url}.`;
+		return m.livebox_unreachable({ url });
 	}
 }
 

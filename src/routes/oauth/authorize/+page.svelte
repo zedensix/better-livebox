@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { page } from "$app/state";
   import { KeyRoundIcon, TriangleAlertIcon } from "@lucide/svelte";
   import AuthShell from "@zedensix/ui/blocks/auth-shell";
@@ -7,16 +8,16 @@
 
   let { data } = $props();
 
-  setPageTitle("Autoriser une application");
+  setPageTitle(m.authorize_an_application());
 
   const SCOPE_LABELS: Record<string, string> = {
-    "livebox:read": "Lire l'état et les réglages de la Livebox",
-    "livebox:write": "Modifier les réglages de la Livebox (Wi-Fi, ports, DHCP, pare-feu)",
+    "livebox:read": m.read_the_liveboxs_status_and_settings(),
+    "livebox:write": m.change_the_liveboxs_settings_wi_fi_ports(),
   };
 </script>
 
 <AuthShell
-  heading={data.client ? `Autoriser ${data.client.name} ?` : "Autorisation impossible"}
+  heading={data.client ? m.authorize_question({ name: data.client.name }) : m.cant_authorize()}
   subheading={data.client ? data.client.host : undefined}
 >
   {#snippet brand()}
@@ -35,19 +36,18 @@
     </p>
   {:else}
     <div class="grid gap-4">
-      <p class="text-muted-foreground text-sm">Cette application pourra :</p>
+      <p class="text-muted-foreground text-sm">{m.this_application_will_be_able_to()}</p>
       <ul class="grid list-disc gap-1 ps-5 text-sm">
         {#each data.scopes as scope (scope)}
           <li>{SCOPE_LABELS[scope]}</li>
         {/each}
       </ul>
       <p class="text-muted-foreground text-sm">
-        L'accès dure 30 jours sans utilisation. Vous pouvez le retirer à tout moment
-        depuis la page Applications.
+        {m.access_ends_after_30_days_without_use()}
       </p>
       <form method="POST" class="grid gap-2 sm:grid-cols-2">
-        <Button type="submit" formaction="{page.url.search}&/deny" variant="outline" class="h-11">Refuser</Button>
-        <Button type="submit" formaction="{page.url.search}&/approve" class="h-11">Autoriser</Button>
+        <Button type="submit" formaction="{page.url.search}&/deny" variant="outline" class="h-11">{m.deny()}</Button>
+        <Button type="submit" formaction="{page.url.search}&/approve" class="h-11">{m.allow()}</Button>
       </form>
     </div>
   {/if}

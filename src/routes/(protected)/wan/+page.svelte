@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { ClockIcon, GlobeIcon, NetworkIcon, ServerIcon } from "@lucide/svelte";
   import CopyField from "@zedensix/ui/blocks/copy-field";
   import StatCard from "@zedensix/ui/blocks/stat-card";
@@ -20,15 +21,15 @@
 {#snippet field(label: string, value: string)}
   <div class="grid gap-1.5">
     <span class="text-muted-foreground text-sm">{label}</span>
-    <CopyField {label} {value} messages={{ loading: "Copie", success: "Copié.", error: "Copie impossible : sélectionnez le texte." }} />
+    <CopyField {label} {value} messages={{ loading: m.copying(), success: m.copied(), error: m.couldnt_copy_select_the_text_instead() }} />
   </div>
 {/snippet}
 
 <div class="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-  <StatCard label="Connexion" value={up ? "Connectée" : "Coupée"} icon={GlobeIcon} tone={up ? "positive" : "warning"} />
-  <StatCard label="Lien" value={data.wan.LinkType.toUpperCase()} hint={data.wan.Protocol.toUpperCase()} icon={NetworkIcon} />
-  <StatCard label="Livebox allumée depuis" value={formatUptime(data.device.UpTime)} icon={ClockIcon} />
-  <StatCard label="Serveurs DNS" value={dns.length} icon={ServerIcon} />
+  <StatCard label={m.connection()} value={up ? m.wan_connected() : m.wan_down()} icon={GlobeIcon} tone={up ? "positive" : "warning"} />
+  <StatCard label={m.link()} value={data.wan.LinkType.toUpperCase()} hint={data.wan.Protocol.toUpperCase()} icon={NetworkIcon} />
+  <StatCard label={m.livebox_up_for()} value={formatUptime(data.device.UpTime)} icon={ClockIcon} />
+  <StatCard label={m.dns_servers()} value={dns.length} icon={ServerIcon} />
 </div>
 
 <div class="grid gap-4 lg:grid-cols-2">
@@ -39,16 +40,16 @@
         <StatusBadge
           status={data.wan.ConnectionState}
           tones={{ Bound: "positive" }}
-          labels={{ Bound: "Attribuée" }}
+          labels={{ Bound: m.address_assigned() }}
         />
       </Card.Title>
-      <Card.Description>Dernière erreur : {data.wan.LastConnectionError}</Card.Description>
+      <Card.Description>{m.last_error({ error: data.wan.LastConnectionError })}</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-4">
-      {@render field("Adresse publique", data.wan.IPAddress)}
-      {@render field("Passerelle", data.wan.RemoteGateway)}
+      {@render field(m.public_address(), data.wan.IPAddress)}
+      {@render field(m.gateway(), data.wan.RemoteGateway)}
       {#each dnsIPv4 as server, index (server)}
-        {@render field(`Serveur DNS ${index + 1}`, server)}
+        {@render field(m.dns_server_number({ number: index + 1 }), server)}
       {/each}
     </Card.Content>
   </Card.Root>
@@ -60,17 +61,17 @@
         <StatusBadge
           status={data.wan.ConnectionStateIPv6}
           tones={{ Bound: "positive" }}
-          labels={{ Bound: "Attribuée" }}
+          labels={{ Bound: m.address_assigned() }}
         />
       </Card.Title>
-      <Card.Description>Dernière erreur : {data.wan.LastConnectionErrorIPv6}</Card.Description>
+      <Card.Description>{m.last_error({ error: data.wan.LastConnectionErrorIPv6 })}</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-4">
-      {@render field("Adresse publique", data.wan.IPv6Address)}
-      {@render field("Préfixe délégué", data.wan.IPv6DelegatedPrefix)}
-      {@render field("Passerelle", data.wan.RemoteGatewayIPv6)}
+      {@render field(m.public_address(), data.wan.IPv6Address)}
+      {@render field(m.delegated_prefix(), data.wan.IPv6DelegatedPrefix)}
+      {@render field(m.gateway(), data.wan.RemoteGatewayIPv6)}
       {#each dnsIPv6 as server, index (server)}
-        {@render field(`Serveur DNS ${index + 1}`, server)}
+        {@render field(m.dns_server_number({ number: index + 1 }), server)}
       {/each}
     </Card.Content>
   </Card.Root>

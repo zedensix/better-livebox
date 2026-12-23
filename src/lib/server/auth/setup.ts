@@ -1,5 +1,6 @@
 import type { Cookies } from "@sveltejs/kit";
 import { Logger } from "#lib/logger.ts";
+import * as m from "#lib/paraglide/messages.js";
 import { getDb } from "#lib/server/db/database.ts";
 import { user } from "#lib/server/db/schema.ts";
 import {
@@ -32,25 +33,14 @@ export function setupNeeded(): boolean {
 /** Prints a fresh setup code; throws when one was printed less than a minute ago. */
 export function issueSetupCode(): void {
 	if (challenge && Date.now() - challenge.createdAt < RESEND_AFTER) {
-		throw new Error(
-			"Un code vient d'être affiché. Attendez une minute avant d'en demander un autre.",
-		);
+		throw new Error(m.setup_code_too_soon());
 	}
 	const code = randomCode();
 	challenge = { hash: hashToken(code), createdAt: Date.now(), attempts: 0 };
-	const lines = [
+	logger.banner([
 		`Setup code: ${code.slice(0, 3)} ${code.slice(3)} (valid 15 minutes)`,
 		"Enter it at /auth/setup to create the admin account.",
-	];
-	const width = Math.max(...lines.map((line) => line.length)) + 4;
-	logger.warn(
-		[
-			"",
-			"#".repeat(width),
-			...lines.map((line) => `# ${line.padEnd(width - 4)} #`),
-			"#".repeat(width),
-		].join("\n"),
-	);
+	]);
 }
 
 /** Checks a setup code: it's used up on success and dropped after too many wrong tries. */

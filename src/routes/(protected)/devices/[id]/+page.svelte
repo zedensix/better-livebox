@@ -1,4 +1,6 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
+  import { getLocale } from "#lib/paraglide/runtime.js";
   import { enhance } from "$app/forms";
   import { refreshAll } from "$app/navigation";
   import { ArrowRightLeftIcon, BanIcon, CircleCheckIcon, PenIcon, PinIcon, PinOffIcon } from "@lucide/svelte";
@@ -21,44 +23,44 @@
   let reserving = $state(false);
   let openingPort = $state(false);
 
-  setPageTitle(() => data.device.Name || "Appareil sans nom", "/devices", [
-    { label: "Modifier", icon: PenIcon, onSelect: () => (editing = true) },
+  setPageTitle(() => data.device.Name || m.unnamed_device(), "/devices", [
+    { label: m.edit(), icon: PenIcon, onSelect: () => (editing = true) },
   ]);
 
   const reserveFields: FormField[] = [
     {
       name: "ipAddress",
-      label: "Adresse fixe",
-      description: "Le serveur DHCP donnera toujours cette adresse à cet appareil.",
+      label: m.fixed_address(),
+      description: m.the_dhcp_server_will_always_give_this(),
       required: true,
     },
   ];
 
   const portFields: FormField[] = [
-    { name: "description", label: "Nom", placeholder: "Serveur web", required: true, span: "full" },
+    { name: "description", label: m.name(), placeholder: m.web_server(), required: true, span: "full" },
     {
       name: "protocol",
       type: "segmented",
-      label: "Protocole",
+      label: m.protocol(),
       options: [
         { value: "tcp", label: "TCP" },
         { value: "udp", label: "UDP" },
-        { value: "both", label: "Les deux" },
+        { value: "both", label: m.both() },
       ],
       span: "full",
     },
-    { name: "externalPort", label: "Port externe", placeholder: "443", required: true },
-    { name: "internalPort", label: "Port de l'appareil", placeholder: "443", required: true },
-    { name: "enabled", type: "switch", label: "Activée", span: "full" },
+    { name: "externalPort", label: m.external_port(), placeholder: "443", required: true },
+    { name: "internalPort", label: m.device_port(), placeholder: "443", required: true },
+    { name: "enabled", type: "switch", label: m.enabled(), span: "full" },
   ];
 
   const fields: FormField[] = [
-    { name: "name", label: "Nom de l'appareil", required: true, maxlength: 64 },
+    { name: "name", label: m.device_name(), required: true, maxlength: 64 },
     {
       name: "type",
       type: "select",
-      label: "Type d'appareil",
-      description: "Choisit l'icône affichée pour cet appareil.",
+      label: m.device_type(),
+      description: m.picks_the_icon_shown_for_this_device(),
       options: DEVICE_TYPES.map((type) => ({ value: type, label: type, icon: DEVICE_TYPE_ICONS[type] })),
       searchable: true,
     },
@@ -74,7 +76,7 @@
       {#if data.device.SSID}
         {data.device.SSID} -
       {/if}
-      {data.device.Name || "Appareil sans nom"}
+      {data.device.Name || m.unnamed_device()}
     </h2>
   </div>
   <DeviceSignal device={data.device} />
@@ -83,32 +85,32 @@
 <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
   <Card.Root>
     <Card.Header>
-      <Card.Title>Accès à internet</Card.Title>
+      <Card.Title>{m.internet_access()}</Card.Title>
       <Card.Description>
         {#if data.blocked === null}
-          La Livebox ne dit pas si cet appareil est bloqué.
+          {m.the_livebox_doesnt_say_whether_this_device()}
         {:else if data.blocked}
-          Bloqué : cet appareil n'a plus accès à internet.
+          {m.blocked_this_device_has_no_internet_access()}
         {:else}
-          Autorisé.
+          {m.allowed()}
         {/if}
       </Card.Description>
     </Card.Header>
     <Card.Content>
       {#if data.blocked}
-        <form method="POST" action="?/setAccess" use:enhance={enhanceToast({ loading: "Déblocage", success: "Appareil débloqué." })}>
+        <form method="POST" action="?/setAccess" use:enhance={enhanceToast({ loading: m.unblocking(), success: m.device_unblocked() })}>
           <input type="hidden" name="allowed" value="true" />
-          <Button type="submit" variant="outline"><CircleCheckIcon />Débloquer</Button>
+          <Button type="submit" variant="outline"><CircleCheckIcon />{m.unblock()}</Button>
         </form>
       {:else}
         <ConfirmAction
           action="?/setAccess"
-          label="Bloquer"
+          label={m.block()}
           icon={BanIcon}
-          title="Bloquer cet appareil ?"
-          description="Il perd l'accès à internet jusqu'à ce que vous le débloquiez. Ne bloquez pas l'appareil que vous utilisez."
-          loading="Blocage"
-          success="Appareil bloqué."
+          title={m.block_this_device()}
+          description={m.it_loses_internet_access_until_you_unblock()}
+          loading={m.blocking()}
+          success={m.device_blocked()}
         />
       {/if}
     </Card.Content>
@@ -116,30 +118,30 @@
 
   <Card.Root>
     <Card.Header>
-      <Card.Title>Adresse IP fixe</Card.Title>
+      <Card.Title>{m.fixed_ip_address()}</Card.Title>
       <Card.Description>
         {#if data.reservedIp}
-          Réservée : cet appareil reçoit toujours {data.reservedIp}.
+          {m.address_reserved_for_device({ address: data.reservedIp })}
         {:else}
-          Attribuée par le DHCP{data.device.IPAddress ? ` (actuellement ${data.device.IPAddress})` : ""}, elle peut changer.
+          {data.device.IPAddress ? m.address_from_dhcp({ address: data.device.IPAddress }) : m.address_from_dhcp_unknown()}
         {/if}
       </Card.Description>
     </Card.Header>
     <Card.Content>
       {#if data.reservedIp}
-        <form method="POST" action="?/releaseIp" use:enhance={enhanceToast({ loading: "Libération", success: "Réservation retirée." })}>
-          <Button type="submit" variant="outline"><PinOffIcon />Retirer la réservation</Button>
+        <form method="POST" action="?/releaseIp" use:enhance={enhanceToast({ loading: m.releasing(), success: m.reservation_removed() })}>
+          <Button type="submit" variant="outline"><PinOffIcon />{m.remove_the_reservation()}</Button>
         </form>
       {:else}
-        <Button variant="outline" onclick={() => (reserving = true)}><PinIcon />Fixer l'adresse IP</Button>
+        <Button variant="outline" onclick={() => (reserving = true)}><PinIcon />{m.fix_the_ip_address()}</Button>
       {/if}
     </Card.Content>
   </Card.Root>
 
   <Card.Root>
     <Card.Header>
-      <Card.Title>Ports ouverts</Card.Title>
-      <Card.Description>Les ports d'internet redirigés vers cet appareil.</Card.Description>
+      <Card.Title>{m.open_ports()}</Card.Title>
+      <Card.Description>{m.the_internet_ports_forwarded_to_this_device()}</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-3">
       {#each data.rules as rule (rule.Id)}
@@ -150,46 +152,46 @@
           </span>
         </div>
       {:else}
-        <p class="text-muted-foreground text-sm">Aucun port ouvert vers cet appareil.</p>
+        <p class="text-muted-foreground text-sm">{m.no_port_open_to_this_device()}</p>
       {/each}
       <Button variant="outline" class="justify-self-start" disabled={!data.device.IPAddress} onclick={() => (openingPort = true)}>
-        <ArrowRightLeftIcon />Ouvrir un port
+        <ArrowRightLeftIcon />{m.open_a_port()}
       </Button>
     </Card.Content>
   </Card.Root>
 </div>
 
-<ResponsiveSheet bind:open={reserving} title="Fixer l'adresse IP">
+<ResponsiveSheet bind:open={reserving} title={m.fix_the_ip_address()}>
   <Form
     fields={reserveFields}
     action="?/reserveIp"
     values={{ ipAddress: data.device.IPAddress ?? "" }}
-    messages={{ submit: "Réserver", loading: "Réservation", success: "Adresse réservée." }}
+    messages={{ submit: m.reserve(), loading: m.reserving(), success: m.address_reserved_done() }}
     onsuccess={() => {
       reserving = false;
     }}
   />
 </ResponsiveSheet>
 
-<ResponsiveSheet bind:open={openingPort} title="Ouvrir un port" wide>
+<ResponsiveSheet bind:open={openingPort} title={m.open_a_port()} wide>
   <Form
     fields={portFields}
     action="?/openPort"
     columns={2}
     values={{ protocol: "tcp", enabled: true }}
-    messages={{ submit: "Ouvrir", loading: "Ouverture du port", success: "Port ouvert." }}
+    messages={{ submit: m.open(), loading: m.opening_the_port(), success: m.port_opened() }}
     onsuccess={() => {
       openingPort = false;
     }}
   />
 </ResponsiveSheet>
 
-<ResponsiveSheet bind:open={editing} title="Modifier l'appareil">
+<ResponsiveSheet bind:open={editing} title={m.edit_the_device()}>
   <Form
     {fields}
     action="?/updateDevice"
     values={{ name: data.device.Name, type: data.device.DeviceType }}
-    messages={{ submit: "Enregistrer", loading: "Mise à jour de l'appareil", success: "Appareil mis à jour." }}
+    messages={{ submit: m.save(), loading: m.updating_the_device(), success: m.device_updated() }}
     onsuccess={async () => {
       editing = false;
       await refreshAll();
@@ -200,31 +202,31 @@
 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
   <!-- Basic Information -->
   <div class="p-4 rounded-lg border bg-card">
-    <h2 class="text-lg font-semibold mb-3">Informations générales</h2>
+    <h2 class="text-lg font-semibold mb-3">{m.general()}</h2>
     <dl class="space-y-2">
       <div>
-        <dt class="text-sm text-muted-foreground">Statut</dt>
+        <dt class="text-sm text-muted-foreground">{m.status()}</dt>
         <dd class="font-medium">
           {#if data.device.Active}
-            <span class="text-green-600">● Connecté</span>
+            <span class="text-green-600">{m.connected()}</span>
           {:else}
-            <span class="text-gray-400">○ Déconnecté</span>
+            <span class="text-gray-400">{m.disconnected_dot()}</span>
           {/if}
         </dd>
       </div>
       <div>
-        <dt class="text-sm text-muted-foreground">Type d'appareil</dt>
+        <dt class="text-sm text-muted-foreground">{m.device_type()}</dt>
         <dd class="font-medium">{data.device.DeviceType}</dd>
       </div>
       {#if data.device.Manufacturer}
         <div>
-          <dt class="text-sm text-muted-foreground">Fabricant</dt>
+          <dt class="text-sm text-muted-foreground">{m.manufacturer()}</dt>
           <dd class="font-medium">{data.device.Manufacturer}</dd>
         </div>
       {/if}
       {#if data.device.ModelName}
         <div>
-          <dt class="text-sm text-muted-foreground">Modèle</dt>
+          <dt class="text-sm text-muted-foreground">{m.model()}</dt>
           <dd class="font-medium">{data.device.ModelName}</dd>
         </div>
       {/if}
@@ -233,20 +235,20 @@
 
   <!-- Network Information -->
   <div class="p-4 rounded-lg border bg-card">
-    <h2 class="text-lg font-semibold mb-3">Informations réseau</h2>
+    <h2 class="text-lg font-semibold mb-3">{m.network_information()}</h2>
     <dl class="space-y-2">
       <div>
-        <dt class="text-sm text-muted-foreground">Adresse IP</dt>
+        <dt class="text-sm text-muted-foreground">{m.ip_address()}</dt>
         <dd class="font-mono text-sm">{data.device.IPAddress}</dd>
       </div>
       {#if data.device.PhysAddress}
         <div>
-          <dt class="text-sm text-muted-foreground">Adresse MAC</dt>
+          <dt class="text-sm text-muted-foreground">{m.mac_address()}</dt>
           <dd class="font-mono text-sm">{data.device.PhysAddress}</dd>
         </div>
       {/if}
       <div>
-        <dt class="text-sm text-muted-foreground">Source IP</dt>
+        <dt class="text-sm text-muted-foreground">{m.ip_source()}</dt>
         <dd class="font-medium">{data.device.IPAddressSource}</dd>
       </div>
       {#if data.device.InterfaceName}
@@ -261,17 +263,17 @@
   <!-- WiFi Information (if wireless) -->
   {#if data.device.OperatingFrequencyBand}
     <div class="p-4 rounded-lg border bg-card">
-      <h2 class="text-lg font-semibold mb-3">Connexion WiFi</h2>
+      <h2 class="text-lg font-semibold mb-3">{m.wi_fi_connection()}</h2>
       <dl class="space-y-2">
         <div>
           <dt class="text-sm text-muted-foreground">
-            Bande de fréquence actuelle
+            {m.current_frequency_band()}
           </dt>
           <dd class="font-medium">{data.device.OperatingFrequencyBand}</dd>
         </div>
         {#if data.device.SSWSta}
           <div>
-            <dt class="text-sm text-muted-foreground">Fréquences supportées</dt>
+            <dt class="text-sm text-muted-foreground">{m.supported_frequencies()}</dt>
             <dd class="font-medium flex gap-2 flex-wrap">
               {#if data.device.SSWSta.Supports24GHz}
                 <span
@@ -295,7 +297,7 @@
           </div>
           {#if data.device.SSWSta.SupportedStandards}
             <div>
-              <dt class="text-sm text-muted-foreground">Standards supportés</dt>
+              <dt class="text-sm text-muted-foreground">{m.supported_standards()}</dt>
               <dd class="font-medium">
                 {data.device.SSWSta.SupportedStandards}
               </dd>
@@ -304,7 +306,7 @@
         {/if}
         {#if data.device.OperatingStandard}
           <div>
-            <dt class="text-sm text-muted-foreground">Standard actuel</dt>
+            <dt class="text-sm text-muted-foreground">{m.current_standard()}</dt>
             <dd class="font-medium">
               WiFi {data.device.OperatingStandard.toUpperCase()}
             </dd>
@@ -312,19 +314,19 @@
         {/if}
         {#if data.device.SignalStrength}
           <div>
-            <dt class="text-sm text-muted-foreground">Force du signal</dt>
+            <dt class="text-sm text-muted-foreground">{m.signal_strength()}</dt>
             <dd class="font-medium">{data.device.SignalStrength} dBm</dd>
           </div>
         {/if}
         {#if data.device.LinkBandwidth}
           <div>
-            <dt class="text-sm text-muted-foreground">Bande passante</dt>
+            <dt class="text-sm text-muted-foreground">{m.bandwidth()}</dt>
             <dd class="font-medium">{data.device.LinkBandwidth}</dd>
           </div>
         {/if}
         {#if data.device.SecurityModeEnabled}
           <div>
-            <dt class="text-sm text-muted-foreground">Sécurité</dt>
+            <dt class="text-sm text-muted-foreground">{m.security()}</dt>
             <dd class="font-medium">{data.device.SecurityModeEnabled}</dd>
           </div>
         {/if}
@@ -334,24 +336,24 @@
 
   <!-- Connection Details -->
   <div class="p-4 rounded-lg border bg-card">
-    <h2 class="text-lg font-semibold mb-3">Historique de connexion</h2>
+    <h2 class="text-lg font-semibold mb-3">{m.connection_history()}</h2>
     <dl class="space-y-2">
       <div>
-        <dt class="text-sm text-muted-foreground">Première connexion</dt>
+        <dt class="text-sm text-muted-foreground">{m.first_seen()}</dt>
         <dd class="font-medium">
-          {new Date(data.device.FirstSeen).toLocaleString("fr-FR")}
+          {new Date(data.device.FirstSeen).toLocaleString(getLocale())}
         </dd>
       </div>
       <div>
-        <dt class="text-sm text-muted-foreground">Dernière connexion</dt>
+        <dt class="text-sm text-muted-foreground">{m.last_seen()}</dt>
         <dd class="font-medium">
-          {new Date(data.device.LastConnection).toLocaleString("fr-FR")}
+          {new Date(data.device.LastConnection).toLocaleString(getLocale())}
         </dd>
       </div>
       <div>
-        <dt class="text-sm text-muted-foreground">Dernière modification</dt>
+        <dt class="text-sm text-muted-foreground">{m.last_change()}</dt>
         <dd class="font-medium">
-          {new Date(data.device.LastChanged).toLocaleString("fr-FR")}
+          {new Date(data.device.LastChanged).toLocaleString(getLocale())}
         </dd>
       </div>
     </dl>
@@ -360,11 +362,11 @@
   <!-- Speed Information (if available) -->
   {#if data.device.LastDataDownlinkRate || data.device.LastDataUplinkRate}
     <div class="p-4 rounded-lg border bg-card">
-      <h2 class="text-lg font-semibold mb-3">Vitesse de connexion</h2>
+      <h2 class="text-lg font-semibold mb-3">{m.connection_speed()}</h2>
       <dl class="space-y-2">
         {#if data.device.LastDataDownlinkRate}
           <div>
-            <dt class="text-sm text-muted-foreground">Téléchargement</dt>
+            <dt class="text-sm text-muted-foreground">{m.download()}</dt>
             <dd class="font-medium">
               {(data.device.LastDataDownlinkRate / 1000).toFixed(1)} Mbps
             </dd>
@@ -372,7 +374,7 @@
         {/if}
         {#if data.device.LastDataUplinkRate}
           <div>
-            <dt class="text-sm text-muted-foreground">Envoi</dt>
+            <dt class="text-sm text-muted-foreground">{m.upload()}</dt>
             <dd class="font-medium">
               {(data.device.LastDataUplinkRate / 1000).toFixed(1)} Mbps
             </dd>
@@ -381,7 +383,7 @@
         {#if data.device.MaxDownlinkRateReached}
           <div>
             <dt class="text-sm text-muted-foreground">
-              Max. téléchargement atteint
+              {m.highest_download_reached()}
             </dt>
             <dd class="font-medium">
               {(data.device.MaxDownlinkRateReached / 1000).toFixed(1)} Mbps
@@ -390,7 +392,7 @@
         {/if}
         {#if data.device.MaxUplinkRateReached}
           <div>
-            <dt class="text-sm text-muted-foreground">Max. envoi atteint</dt>
+            <dt class="text-sm text-muted-foreground">{m.highest_upload_reached()}</dt>
             <dd class="font-medium">
               {(data.device.MaxUplinkRateReached / 1000).toFixed(1)} Mbps
             </dd>
@@ -403,28 +405,28 @@
   <!-- Technical Details -->
   {#if data.device.VendorClassID || data.device.DHCPOption55}
     <div class="p-4 rounded-lg border bg-card">
-      <h2 class="text-lg font-semibold mb-3">Détails techniques</h2>
+      <h2 class="text-lg font-semibold mb-3">{m.technical_details()}</h2>
       <dl class="space-y-2">
         {#if data.device.VendorClassID}
           <div>
-            <dt class="text-sm text-muted-foreground">Classe vendeur</dt>
+            <dt class="text-sm text-muted-foreground">{m.vendor_class()}</dt>
             <dd class="font-mono text-sm">{data.device.VendorClassID}</dd>
           </div>
         {/if}
         {#if data.device.DHCPOption55}
           <div>
-            <dt class="text-sm text-muted-foreground">Options DHCP</dt>
+            <dt class="text-sm text-muted-foreground">{m.dhcp_options()}</dt>
             <dd class="font-mono text-sm">{data.device.DHCPOption55}</dd>
           </div>
         {/if}
         {#if data.device.Layer2Interface}
           <div>
-            <dt class="text-sm text-muted-foreground">Interface Layer 2</dt>
+            <dt class="text-sm text-muted-foreground">{m.layer_2_interface()}</dt>
             <dd class="font-mono text-sm">{data.device.Layer2Interface}</dd>
           </div>
         {/if}
         <div>
-          <dt class="text-sm text-muted-foreground">ID unique</dt>
+          <dt class="text-sm text-muted-foreground">{m.unique_id()}</dt>
           <dd class="font-mono text-xs break-all">{data.device.UniqueID}</dd>
         </div>
       </dl>

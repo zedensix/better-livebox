@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP, genericOAuth, magicLink } from "better-auth/plugins";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { Logger } from "#lib/logger.ts";
+import * as m from "#lib/paraglide/messages.js";
 import { getDb } from "#lib/server/db/database.ts";
 import * as schema from "#lib/server/db/schema.ts";
 import { emails, mailerConfigured, send } from "#lib/server/mailer.ts";
@@ -162,7 +163,7 @@ async function guard(context: MiddlewareContext): Promise<void> {
 
 const turnedOff = () =>
 	new APIError("FORBIDDEN", {
-		message: "Cette méthode de connexion est désactivée.",
+		message: m.sign_in_method_off(),
 	});
 
 function refusal(context: MiddlewareContext): APIError | undefined {

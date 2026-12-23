@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { setPageTitle } from "@zedensix/ui/page-title";
   import { Card } from "@zedensix/ui/card";
   import { CardContent } from "@zedensix/ui/card";
@@ -16,20 +17,20 @@
     SettingsIcon,
   } from "@lucide/svelte";
 
-  setPageTitle("Test de débit");
+  setPageTitle(m.speed_test());
 
   const CHART_MESSAGES = {
-    empty: "Pas encore de mesure",
-    noValue: "Aucune valeur",
-    date: "Heure",
-    peak: "Pic",
-    average: "Moyenne",
-    showTable: "Afficher le tableau",
-    hideTable: "Masquer le tableau",
-    keyboardHint: "Flèches gauche et droite pour parcourir les mesures",
-    summary: (title: string, start: string, end: string) => `${title}, de ${start} à ${end}`,
+    empty: m.no_measurement_yet(),
+    noValue: m.no_value(),
+    date: m.time(),
+    peak: m.peak(),
+    average: m.average(),
+    showTable: m.show_the_table(),
+    hideTable: m.hide_the_table(),
+    keyboardHint: m.left_and_right_arrows_to_browse_the(),
+    summary: (title: string, start: string, end: string) => m.chart_summary({ title, start, end }),
     seriesSummary: (name: string, low: string, high: string, latest: string) =>
-      `${name} : entre ${low} et ${high}, dernière mesure ${latest}`,
+      m.chart_series_summary({ name, low, high, latest }),
   };
 
   const milliseconds = (value: number) => `${value.toFixed(0)} ms`;
@@ -56,10 +57,10 @@
   let currentPhase = $state<"latency" | "download" | "upload" | null>(null);
 
   const charts = $derived([
-    { title: "Latence", history: latencyHistory, format: milliseconds },
+    { title: m.latency(), history: latencyHistory, format: milliseconds },
     { title: "Jitter", history: jitterHistory, format: milliseconds },
-    { title: "Téléchargement", history: downloadHistory, format: megabits },
-    { title: "Upload", history: uploadHistory, format: megabits },
+    { title: m.download(), history: downloadHistory, format: megabits },
+    { title: m.speed_upload(), history: uploadHistory, format: megabits },
   ]);
 
   // Load custom endpoint from localStorage or use default
@@ -333,14 +334,14 @@
           errorMsg.includes("rate limit")
         ) {
           errorMessage =
-            "Quota dépassé ou limite de débit atteinte. Configurez un Cloudflare Worker personnalisé dans les paramètres pour éviter cette limitation.";
+            m.quota_or_rate_limit_reached_set_up();
         } else if (
           errorMsg.includes("Failed to fetch") ||
           errorMsg.includes("NetworkError")
         ) {
-          errorMessage = "Erreur réseau. Vérifiez votre connexion Internet.";
+          errorMessage = m.network_error_check_your_internet_connection();
         } else {
-          errorMessage = `Erreur lors du test: ${errorMsg}`;
+          errorMessage = m.speed_test_error({ error: errorMsg });
         }
       }
       testState = "idle";
@@ -370,7 +371,7 @@
     <CardHeader>
       <CardTitle class="flex items-center gap-2">
         <WifiIcon class="w-6 h-6" />
-        Test de débit Internet
+        {m.internet_speed_test()}
       </CardTitle>
     </CardHeader>
     <CardContent class="grid gap-6">
@@ -388,15 +389,15 @@
       <div class="text-center space-y-4">
         {#if testState === "idle"}
           <p class="text-muted-foreground">
-            Mesurez la vitesse de votre connexion Internet
+            {m.speed_test_intro()}
           </p>
           <Button onclick={startTest} size="lg" class="w-full md:w-auto">
             <ActivityIcon class="w-4 h-4 mr-2" />
-            Démarrer le test
+            {m.start_the_test()}
           </Button>
         {:else if testState === "testing"}
           <div class="space-y-4">
-            <p class="text-muted-foreground">Test en cours...</p>
+            <p class="text-muted-foreground">{m.testing()}</p>
             <div class="w-full bg-secondary rounded-full h-2.5">
               <div
                 class="bg-primary h-2.5 rounded-full transition-all duration-300"
@@ -408,14 +409,14 @@
               variant="destructive"
               class="w-full md:w-auto"
             >
-              Arrêter le test
+              {m.stop_the_test()}
             </Button>
           </div>
         {:else}
-          <p class="text-muted-foreground">Test terminé</p>
+          <p class="text-muted-foreground">{m.test_finished()}</p>
           <Button onclick={startTest} size="lg" class="w-full md:w-auto">
             <ActivityIcon class="w-4 h-4 mr-2" />
-            Relancer le test
+            {m.run_the_test_again()}
           </Button>
         {/if}
       </div>
@@ -449,7 +450,7 @@
                 {downloadSpeed}
               </div>
               <div class="text-sm text-muted-foreground">Mbps</div>
-              <div class="text-xs font-medium">Téléchargement</div>
+              <div class="text-xs font-medium">{m.download()}</div>
             </div>
           </CardContent>
         </Card>
@@ -463,7 +464,7 @@
                 {uploadSpeed}
               </div>
               <div class="text-sm text-muted-foreground">Mbps</div>
-              <div class="text-xs font-medium">Upload</div>
+              <div class="text-xs font-medium">{m.speed_upload()}</div>
             </div>
           </CardContent>
         </Card>
@@ -477,7 +478,7 @@
                 {latency}
               </div>
               <div class="text-sm text-muted-foreground">ms</div>
-              <div class="text-xs font-medium">Latence</div>
+              <div class="text-xs font-medium">{m.latency()}</div>
             </div>
           </CardContent>
         </Card>
@@ -501,11 +502,9 @@
         <p class="text-sm text-muted-foreground">
           <strong>Note:</strong>
           {#if customEndpoint.trim()}
-            Utilise le point d'accès personnalisé pour les tests de vitesse.
+            {m.uses_your_own_endpoint_for_the_speed()}
           {:else}
-            Utilise les serveurs auto-hébergés pour mesurer votre vitesse de
-            connexion. Pour des résultats plus fiables, vous pouvez configurer
-            un Cloudflare Worker personnalisé dans les paramètres.
+            {m.uses_the_self_hosted_server_to_measure()}
           {/if}
         </p>
       </div>
@@ -518,21 +517,21 @@
       <CardTitle class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <SettingsIcon class="w-5 h-5" />
-          Paramètres
+          {m.speed_test_settings()}
         </div>
         <Button
           variant="ghost"
           size="sm"
           onclick={() => (showSettings = !showSettings)}
         >
-          {showSettings ? "Masquer" : "Afficher"}
+          {showSettings ? m.hide() : m.show()}
         </Button>
       </CardTitle>
     </CardHeader>
     {#if showSettings}
       <CardContent class="space-y-4">
         <div class="space-y-2">
-          <Label for="endpoint">Point d'accès personnalisé (optionnel)</Label>
+          <Label for="endpoint">{m.custom_endpoint_optional()}</Label>
           <div class="flex gap-2">
             <Input
               id="endpoint"
@@ -543,36 +542,34 @@
             />
             {#if customEndpoint}
               <Button variant="outline" onclick={clearCustomEndpoint}>
-                Réinitialiser
+                {m.reset()}
               </Button>
             {/if}
           </div>
           <p class="text-xs text-muted-foreground">
-            Par défaut, le test utilise les serveurs auto-hébergés. Vous pouvez
-            spécifier une URL personnalisée (ex: Cloudflare Worker) pour éviter
-            les limites de quota.
+            {m.by_default_the_test_uses_the_self()}
           </p>
         </div>
 
         <!-- Cloudflare Worker Instructions -->
         <div class="space-y-2">
           <h4 class="text-sm font-semibold">
-            Déployer votre propre Cloudflare Worker
+            {m.deploy_your_own_cloudflare_worker()}
           </h4>
           <div class="text-xs text-muted-foreground space-y-2">
             <p>
-              Pour des tests illimités, déployez un Worker Cloudflare gratuit :
+              {m.for_unlimited_tests_deploy_a_free_cloudflare()}
             </p>
             <ol class="list-decimal list-inside space-y-1 ml-2">
               <li>
-                Créez un compte sur <a
+                {m.create_an_account_on()} <a
                   href="https://dash.cloudflare.com"
                   target="_blank"
                   rel="noopener"
                   class="text-primary hover:underline">dash.cloudflare.com</a
                 >
               </li>
-              <li>Créez un nouveau Worker avec le code suivant :</li>
+              <li>{m.create_a_new_worker_with_this_code()}</li>
             </ol>
             <pre
               class="bg-muted-foreground/10 p-2 rounded text-[10px] overflow-x-auto"><code
@@ -607,10 +604,9 @@
               ></pre>
             <ol class="list-decimal list-inside space-y-1 ml-2" start="3">
               <li>
-                Déployez le Worker et copiez son URL (ex:
-                https://speedtest.votre-nom.workers.dev)
+                {m.deploy_the_worker_and_copy_its_url()}
               </li>
-              <li>Collez l'URL ci-dessus dans "Point d'accès personnalisé"</li>
+              <li>{m.paste_the_url_above_into_custom_endpoint()}</li>
             </ol>
           </div>
         </div>

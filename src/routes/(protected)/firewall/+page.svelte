@@ -1,33 +1,34 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import * as Card from "@zedensix/ui/card";
   import Form, { type FormField } from "@zedensix/ui/components/form";
   import { setPageTitle } from "@zedensix/ui/page-title";
 
   let { data } = $props();
 
-  setPageTitle("Pare-feu", "/network");
+  setPageTitle(m.firewall(), "/network");
 
   const LEVELS = [
-    { value: "Low", label: "Faible", description: "Tout le trafic sortant et entrant redirigé passe." },
-    { value: "Medium", label: "Moyen", description: "Le réglage d'origine d'Orange." },
-    { value: "High", label: "Élevé", description: "Seuls les services courants (web, mail, DNS…) sortent." },
-    { value: "Custom", label: "Personnalisé", description: "Les règles réglées dans l'interface d'Orange." },
+    { value: "Low", label: m.firewall_low(), description: m.all_outgoing_and_forwarded_incoming_traffic_goes() },
+    { value: "Medium", label: m.firewall_medium(), description: m.oranges_default() },
+    { value: "High", label: m.firewall_high(), description: m.only_common_services_web_mail_dns_go() },
+    { value: "Custom", label: m.firewall_custom(), description: m.the_rules_set_in_oranges_interface() },
   ];
 
   const fields: FormField[] = [
-    { name: "ipv4Level", type: "radio", label: "Niveau IPv4", options: LEVELS, variant: "cards" },
-    { name: "ipv6Level", type: "radio", label: "Niveau IPv6", options: LEVELS, variant: "cards" },
+    { name: "ipv4Level", type: "radio", label: m.ipv4_level(), options: LEVELS, variant: "cards" },
+    { name: "ipv6Level", type: "radio", label: m.ipv6_level(), options: LEVELS, variant: "cards" },
     {
       name: "respondToPingIPv4",
       type: "switch",
-      label: "Répondre au ping en IPv4",
-      description: "La Livebox répond aux pings venant d'internet.",
+      label: m.answer_ipv4_pings(),
+      description: m.the_livebox_answers_pings_from_the_internet(),
     },
     {
       name: "respondToPingIPv6",
       type: "switch",
-      label: "Répondre au ping en IPv6",
-      description: "La Livebox répond aux pings venant d'internet.",
+      label: m.answer_ipv6_pings(),
+      description: m.the_livebox_answers_pings_from_the_internet(),
     },
   ];
 </script>
@@ -35,7 +36,7 @@
 <Card.Root>
   <Card.Header>
     <Card.Title>Protection</Card.Title>
-    <Card.Description>Le filtrage du trafic entre internet et le réseau local.</Card.Description>
+    <Card.Description>{m.how_traffic_between_the_internet_and_the()}</Card.Description>
   </Card.Header>
   <Card.Content>
     <Form
@@ -48,7 +49,7 @@
         respondToPingIPv4: data.ping.enableIPv4,
         respondToPingIPv6: data.ping.enableIPv6,
       }}
-      messages={{ submit: "Enregistrer", loading: "Enregistrement", success: "Pare-feu mis à jour." }}
+      messages={{ submit: m.save(), loading: m.saving(), success: m.firewall_updated() }}
     />
   </Card.Content>
 </Card.Root>

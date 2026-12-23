@@ -1,85 +1,79 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { setPageTitle } from "@zedensix/ui/page-title";
-  import { ArrowLeftIcon } from "@lucide/svelte";
+  import { WifiIcon } from "@lucide/svelte";
   import LastUpdate from "#lib/components/last-update.svelte";
   import DeviceIcon from "#lib/components/device-icon.svelte";
   import type { Device } from "#lib/server/api/types.ts";
 
-  setPageTitle("Carte des appareils");
+  setPageTitle(m.device_map(), "/devices");
 
   const { data } = $props();
 
-  // Signal strength to distance mapping (approximate)
-  // Better signal (closer to 0) = closer to router
-  function getDistanceFromSignal(signalStrength: number): number {
-    // Convert dBm to approximate distance (0-100%)
-    // -30 dBm = excellent (10%)
-    // -50 dBm = good (30%)
-    // -70 dBm = fair (60%)
-    // -90 dBm = poor (90%)
-    const normalized = Math.min(
-      100,
-      Math.max(0, ((signalStrength + 30) / -60) * 100),
-    );
-    return normalized;
-  }
-
   function getSignalQuality(signalStrength: number): {
+    ring: number;
     label: string;
     color: string;
   } {
     if (signalStrength >= -50) {
-      return { label: "Excellent", color: "bg-green-500" };
+      return { ring: 0, label: m.signal_excellent(), color: "bg-green-500" };
     }
     if (signalStrength >= -60) {
-      return { label: "Bon", color: "bg-blue-500" };
+      return { ring: 1, label: m.signal_good(), color: "bg-blue-500" };
     }
     if (signalStrength >= -70) {
-      return { label: "Moyen", color: "bg-yellow-500" };
+      return { ring: 2, label: m.signal_fair(), color: "bg-yellow-500" };
     }
-    return { label: "Faible", color: "bg-red-500" };
+    return { ring: 3, label: m.signal_weak(), color: "bg-red-500" };
   }
 
-  // Position devices in a circle around the router
-  function getDevicePosition(device: Device, index: number, total: number) {
-    const distance = getDistanceFromSignal(device.SignalStrength!);
-    const angle = (index / total) * 2 * Math.PI;
+  // Radius in % of the map, and how many icons fit side by side on a phone.
+  const RINGS = [
+    { radius: 15, capacity: 8 },
+    { radius: 25, capacity: 14 },
+    { radius: 35, capacity: 20 },
+    { radius: 45, capacity: 26 },
+  ];
 
-    // Calculate position in percentage (50% = center)
-    const x = 50 + (distance / 2) * Math.cos(angle);
-    const y = 50 + (distance / 2) * Math.sin(angle);
-
-    return { x, y, distance };
+  /** One ring per signal quality; a full ring spills onto the next one out. */
+  function placeDevices(devices: Device[]) {
+    const rings: Device[][] = RINGS.map(() => []);
+    for (const device of devices.toSorted((a, b) => b.SignalStrength! - a.SignalStrength!)) {
+      const wanted = getSignalQuality(device.SignalStrength!).ring;
+      const free = rings.findIndex((ring, index) => index >= wanted && ring.length < RINGS[index]!.capacity);
+      rings[free === -1 ? RINGS.length - 1 : free]!.push(device);
+    }
+    return rings.flatMap((ring, index) =>
+      ring.map((device, position) => {
+        const angle = (position / ring.length) * 2 * Math.PI + index * 0.7;
+        const radius = RINGS[index]!.radius;
+        return { device, x: 50 + radius * Math.cos(angle), y: 50 + radius * Math.sin(angle) };
+      }),
+    );
   }
+
+  const placed = $derived(placeDevices(data.wifiDevices));
 </script>
 
 <LastUpdate />
-
-<a
-  href="/devices"
-  class="text-sm underline text-gray-600 mb-4 inline-block hover:text-gray-900 transition-colors"
->
-  <ArrowLeftIcon class="w-4 h-4 inline-block mr-1" />
-  Retour à la liste des appareils
-</a>
 
 <!-- Signal strength legend -->
 <div class="flex gap-6 mb-8 p-4 bg-card border rounded-xl flex-wrap">
   <div class="flex items-center gap-2">
     <div class="w-4 h-4 rounded-full bg-green-500"></div>
-    <span class="text-sm font-medium">Excellent (-30 à -50 dBm)</span>
+    <span class="text-sm font-medium">{m.excellent_30_to_50_dbm()}</span>
   </div>
   <div class="flex items-center gap-2">
     <div class="w-4 h-4 rounded-full bg-blue-500"></div>
-    <span class="text-sm font-medium">Bon (-50 à -60 dBm)</span>
+    <span class="text-sm font-medium">{m.good_50_to_60_dbm()}</span>
   </div>
   <div class="flex items-center gap-2">
     <div class="w-4 h-4 rounded-full bg-yellow-500"></div>
-    <span class="text-sm font-medium">Moyen (-60 à -70 dBm)</span>
+    <span class="text-sm font-medium">{m.fair_60_to_70_dbm()}</span>
   </div>
   <div class="flex items-center gap-2">
     <div class="w-4 h-4 rounded-full bg-red-500"></div>
-    <span class="text-sm font-medium">Faible (&lt; -70 dBm)</span>
+    <span class="text-sm font-medium">{m.weak_range()}</span>
   </div>
 </div>
 
@@ -103,122 +97,70 @@
       </svg>
     </div>
     <p class="text-lg font-medium text-muted-foreground">
-      Aucun appareil WiFi connecté
+      {m.no_wi_fi_device_connected()}
     </p>
   </div>
 {:else}
-  <!-- Map container -->
-  <div
-    class="relative w-full aspect-square max-w-4xl mx-auto overflow-hidden rounded-2xl shadow-lg border-2 bg-card"
-  >
-    <!-- Concentric circles -->
-    <div class="absolute inset-0 flex items-center justify-center">
-      {#each [{ size: 95, opacity: 0.2 }, { size: 75, opacity: 0.25 }, { size: 55, opacity: 0.3 }, { size: 35, opacity: 0.35 }] as circle}
-        <div
-          class="absolute rounded-full border-2 border-primary/30"
-          style="width: {circle.size}%; height: {circle.size}%; opacity: {circle.opacity};"
-        ></div>
+  <div class="bg-card relative aspect-square w-full overflow-hidden rounded-2xl border-2 shadow-lg md:aspect-auto md:h-[75vh] md:min-h-144">
+    <svg class="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {#each RINGS as { radius } (radius)}
+        <circle cx="50" cy="50" r={radius} class="stroke-primary/20 fill-none stroke-2" vector-effect="non-scaling-stroke" />
       {/each}
-    </div>
+      {#each placed as { device, x, y } (device.Key)}
+        <line
+          x1="50"
+          y1="50"
+          x2={x}
+          y2={y}
+          class="stroke-current opacity-30"
+          stroke-dasharray="4,4"
+          vector-effect="non-scaling-stroke"
+        />
+      {/each}
+    </svg>
 
-    <!-- Router at center -->
     <div
-      class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20"
+      class="bg-primary text-primary-foreground absolute top-1/2 left-1/2 grid size-12 -translate-1/2 place-items-center rounded-full shadow-lg md:size-20"
+      role="img"
+      aria-label="Livebox"
     >
-      <div
-        class="bg-primary text-primary-foreground p-5 rounded-full shadow-lg"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="w-10 h-10"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path d="M5 12.55a11 11 0 0 1 14.08 0" />
-          <path d="M1.42 9a16 16 0 0 1 21.16 0" />
-          <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
-          <line x1="12" x2="12.01" y1="20" y2="20" />
-        </svg>
-      </div>
-      <p class="text-sm text-center mt-2 font-semibold">Routeur</p>
+      <WifiIcon class="size-6 md:size-10" />
     </div>
 
-    <!-- Devices positioned by signal strength -->
-    {#each data.wifiDevices as device, index}
-      {@const position = getDevicePosition(
-        device,
-        index,
-        data.wifiDevices.length,
-      )}
+    {#each placed as { device, x, y } (device.Key)}
       {@const quality = getSignalQuality(device.SignalStrength!)}
-      <div
-        class="absolute group cursor-pointer z-10 hover:z-50"
-        style="left: {position.x}%; top: {position.y}%; transform: translate(-50%, -50%);"
+      <a
+        href="/devices/{device.Key}"
+        aria-label={m.device_signal({ name: device.Name || m.unnamed_device(), quality: quality.label })}
+        class="group absolute -translate-1/2 hover:z-50 focus-visible:z-50"
+        style="left: {x}%; top: {y}%;"
       >
-        <!-- Connection line to router -->
-        <svg
-          class="absolute top-1/2 left-1/2 pointer-events-none -z-10 opacity-30"
-          style="width: 200%; height: 200%; overflow: visible;"
-        >
-          <line
-            x1="50%"
-            y1="50%"
-            x2="{50 - (position.x - 50)}%"
-            y2="{50 - (position.y - 50)}%"
-            stroke="currentColor"
-            stroke-width="1"
-            stroke-dasharray="4,4"
-          />
-        </svg>
-
-        <!-- Device icon -->
         <div
-          class="w-12 h-12 rounded-full {quality.color} p-2.5 text-white shadow-lg flex items-center justify-center transition-transform hover:scale-110"
+          class="flex size-8 items-center justify-center rounded-full p-1.5 text-white shadow-lg transition-transform hover:scale-110 md:size-12 md:p-2.5 {quality.color}"
         >
-          <DeviceIcon {device} class="w-full h-full text-white" />
+          <DeviceIcon {device} class="size-full text-white" />
         </div>
-
-        <!-- Device info tooltip -->
         <div
-          class="absolute left-1/2 -translate-x-1/2 top-full mt-2 hidden group-hover:block z-30 min-w-max"
+          class="bg-popover text-popover-foreground absolute left-1/2 hidden min-w-max -translate-x-1/2 rounded-lg border p-3 shadow-xl group-hover:block group-focus-visible:block {y >
+          50
+            ? 'bottom-full mb-2'
+            : 'top-full mt-2'}"
         >
-          <div
-            class="bg-popover text-popover-foreground p-3 rounded-lg shadow-xl border"
-          >
-            <p class="font-semibold text-sm mb-1">
-              {device.Name || "Appareil sans nom"}
-            </p>
-            <p class="text-xs text-muted-foreground mb-2">
-              {device.DeviceType}
-            </p>
-            <div class="flex items-center gap-2 text-xs mb-1">
-              <div class="w-2 h-2 rounded-full {quality.color}"></div>
-              <span>{device.SignalStrength} dBm ({quality.label})</span>
-            </div>
-            <p class="text-xs text-muted-foreground">
-              {device.OperatingFrequencyBand}
-              {#if device.SSWSta}
-                {#if device.SSWSta.Supports24GHz && device.SSWSta.Supports5GHz && device.SSWSta.Supports6GHz}
-                  (Tri-bande)
-                {:else if device.SSWSta.Supports24GHz && device.SSWSta.Supports5GHz}
-                  (Bi-bande)
-                {/if}
-              {/if}
-            </p>
-          </div>
+          <p class="mb-1 text-sm font-semibold">{device.Name || m.unnamed_device()}</p>
+          <p class="text-muted-foreground mb-2 text-xs">{device.DeviceType}</p>
+          <p class="text-xs">{device.SignalStrength} dBm ({quality.label})</p>
+          <p class="text-muted-foreground text-xs">{device.OperatingFrequencyBand}</p>
         </div>
-      </div>
+      </a>
     {/each}
   </div>
 
   <!-- Device list below map -->
   <div class="mt-8">
     <h2 class="text-xl font-semibold mb-4">
-      Appareils WiFi ({data.wifiDevices.length})
+      {m.wifi_devices_count({ count: data.wifiDevices.length })}
     </h2>
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
       {#each data.wifiDevices as device}
         {@const quality = getSignalQuality(device.SignalStrength!)}
 
@@ -234,7 +176,7 @@
             </div>
             <div class="flex-1 min-w-0">
               <h3 class="font-semibold truncate">
-                {device.Name || "Appareil sans nom"}
+                {device.Name || m.unnamed_device()}
               </h3>
               <p class="text-sm text-muted-foreground">
                 {device.DeviceType}

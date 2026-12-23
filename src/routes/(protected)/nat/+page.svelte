@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import { enhance } from "$app/forms";
   import { ArrowRightLeftIcon, PenIcon, PlusIcon, ShieldAlertIcon, TrashIcon } from "@lucide/svelte";
   import EmptyState from "@zedensix/ui/blocks/empty-state";
@@ -19,37 +20,37 @@
   let editedId = $state<string>();
   const edited = $derived(data.rules.find((rule) => rule.Id === editedId));
 
-  setPageTitle("Redirection de ports", "/network", [
-    { label: "Nouvelle règle", icon: PlusIcon, onSelect: () => (adding = true), primary: true },
+  setPageTitle(m.port_forwarding(), "/network", [
+    { label: m.new_rule(), icon: PlusIcon, onSelect: () => (adding = true), primary: true },
   ]);
 
   const deviceOptions = $derived.by(() => {
     const options = data.devices.map((device) => ({ value: device.ip, label: device.name, description: device.ip }));
     const current = edited?.DestinationIPAddress;
     return current && !options.some((option) => option.value === current)
-      ? [...options, { value: current, label: current, description: "Appareil inconnu" }]
+      ? [...options, { value: current, label: current, description: m.unknown_device() }]
       : options;
   });
 
   const ruleFields: FormField[] = $derived([
-    { name: "description", label: "Nom", placeholder: "Serveur web", required: true, span: "full" },
+    { name: "description", label: m.name(), placeholder: m.web_server(), required: true, span: "full" },
     {
       name: "protocol",
       type: "segmented",
-      label: "Protocole",
+      label: m.protocol(),
       options: [
         { value: "tcp", label: "TCP" },
         { value: "udp", label: "UDP" },
-        { value: "both", label: "Les deux" },
+        { value: "both", label: m.both() },
       ],
       span: "full",
     },
-    { name: "externalPort", label: "Port externe", placeholder: "443", required: true },
-    { name: "internalPort", label: "Port interne", placeholder: "443", required: true },
+    { name: "externalPort", label: m.external_port(), placeholder: "443", required: true },
+    { name: "internalPort", label: m.internal_port(), placeholder: "443", required: true },
     {
       name: "destinationIPAddress",
       type: "select",
-      label: "Appareil",
+      label: m.device(),
       options: deviceOptions,
       searchable: true,
       required: true,
@@ -57,19 +58,19 @@
     },
     {
       name: "sourcePrefix",
-      label: "Source autorisée",
-      description: "Une IP ou un préfixe ; vide pour tout internet.",
+      label: m.allowed_source(),
+      description: m.an_ip_or_a_prefix_empty_for(),
       span: "full",
     },
-    { name: "enabled", type: "switch", label: "Activée", span: "full" },
+    { name: "enabled", type: "switch", label: m.enabled(), span: "full" },
   ]);
 
   const dmzFields: FormField[] = $derived([
     {
       name: "destinationIPAddress",
       type: "select",
-      label: "Appareil",
-      description: "Toutes les connexions entrantes non sollicitées iront vers lui : il sera exposé à internet.",
+      label: m.device(),
+      description: m.every_unsolicited_incoming_connection_will_go_to(),
       options: deviceOptions,
       searchable: true,
       required: true,
@@ -81,8 +82,8 @@
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Règles</Card.Title>
-    <Card.Description>Les ports de la Livebox redirigés vers un appareil du réseau local.</Card.Description>
+    <Card.Title>{m.rules()}</Card.Title>
+    <Card.Description>{m.the_liveboxs_ports_forwarded_to_a_device()}</Card.Description>
   </Card.Header>
   <Card.Content class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
     {#each data.rules as rule (rule.Id)}
@@ -91,20 +92,20 @@
         <div class="grid min-w-0 flex-1 gap-0.5">
           <span class="flex items-center gap-2 font-medium">
             <span class="truncate">{rule.Description}</span>
-            {#if !rule.Enable}<Badge variant="secondary">Désactivée</Badge>{/if}
+            {#if !rule.Enable}<Badge variant="secondary">{m.disabled()}</Badge>{/if}
           </span>
           <span class="text-muted-foreground text-sm">
             {PROTOCOLS[rule.Protocol] ?? rule.Protocol} {rule.ExternalPort} → {deviceName(rule.DestinationIPAddress)}:{rule.InternalPort}
           </span>
           {#if rule.SourcePrefix}
-            <span class="text-muted-foreground text-xs">Depuis {rule.SourcePrefix} seulement</span>
+            <span class="text-muted-foreground text-xs">{m.only_from({ source: rule.SourcePrefix })}</span>
           {/if}
         </div>
         {#if rule.Origin === "webui"}
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Modifier {rule.Description}"
+            aria-label={m.edit_named({ name: rule.Description })}
             onclick={() => {
               editedId = rule.Id;
               editing = true;
@@ -115,10 +116,10 @@
           <form
             method="POST"
             action="?/delete"
-            use:enhance={enhanceToast({ loading: "Suppression", success: "Règle supprimée." })}
+            use:enhance={enhanceToast({ loading: m.deleting(), success: m.rule_deleted() })}
           >
             <input type="hidden" name="id" value={rule.Id} />
-            <Button type="submit" variant="ghost" size="icon" aria-label="Supprimer {rule.Description}">
+            <Button type="submit" variant="ghost" size="icon" aria-label={m.delete_named({ name: rule.Description })}>
               <TrashIcon />
             </Button>
           </form>
@@ -128,8 +129,8 @@
       </div>
     {:else}
       <div class="md:col-span-2 2xl:col-span-3">
-        <EmptyState icon={ArrowRightLeftIcon} title="Aucune redirection" subtitle="Aucun port n'est ouvert vers le réseau local.">
-          <Button onclick={() => (adding = true)}><PlusIcon />Nouvelle règle</Button>
+        <EmptyState icon={ArrowRightLeftIcon} title={m.no_port_forwarding()} subtitle={m.no_port_is_open_to_the_local()}>
+          <Button onclick={() => (adding = true)}><PlusIcon />{m.new_rule()}</Button>
         </EmptyState>
       </div>
     {/each}
@@ -144,35 +145,35 @@
     </Card.Title>
     <Card.Description>
       {#if data.dmz}
-        Tout le trafic entrant non sollicité va vers {deviceName(data.dmz.DestinationIPAddress)} ({data.dmz.DestinationIPAddress}).
+        {m.dmz_target({ name: deviceName(data.dmz.DestinationIPAddress), address: data.dmz.DestinationIPAddress })}
       {:else}
-        Aucun hôte DMZ : les connexions entrantes non redirigées sont bloquées.
+        {m.no_dmz_host_incoming_connections_that_arent()}
       {/if}
     </Card.Description>
   </Card.Header>
   <Card.Content class="flex flex-wrap gap-2">
     <Button variant="outline" onclick={() => (settingDmz = true)}>
-      {data.dmz ? "Changer l'hôte DMZ" : "Définir un hôte DMZ"}
+      {data.dmz ? m.change_the_dmz_host() : m.set_a_dmz_host()}
     </Button>
     {#if data.dmz}
       <form
         method="POST"
         action="?/deleteDmz"
-        use:enhance={enhanceToast({ loading: "Désactivation", success: "DMZ désactivée." })}
+        use:enhance={enhanceToast({ loading: m.turning_off(), success: m.dmz_turned_off() })}
       >
-        <Button type="submit" variant="destructive">Désactiver la DMZ</Button>
+        <Button type="submit" variant="destructive">{m.turn_off_the_dmz()}</Button>
       </form>
     {/if}
   </Card.Content>
 </Card.Root>
 
-<ResponsiveSheet bind:open={adding} title="Nouvelle règle" wide>
+<ResponsiveSheet bind:open={adding} title={m.new_rule()} wide>
   <Form
     fields={ruleFields}
     action="?/add"
     columns={2}
     values={{ protocol: "tcp", enabled: true }}
-    messages={{ submit: "Ajouter", loading: "Ajout de la règle", success: "Règle ajoutée." }}
+    messages={{ submit: m.add(), loading: m.adding_the_rule(), success: m.rule_added() }}
     onsuccess={() => {
       adding = false;
     }}
@@ -182,19 +183,19 @@
 <Card.Root>
   <Card.Header>
     <Card.Title>UPnP</Card.Title>
-    <Card.Description>Les consoles et les logiciels de votre réseau ouvrent eux-mêmes les ports dont ils ont besoin.</Card.Description>
+    <Card.Description>{m.consoles_and_software_on_your_network_open()}</Card.Description>
   </Card.Header>
   <Card.Content>
     <Form
-      fields={[{ name: "enabled", type: "switch", label: "Autoriser l'ouverture automatique de ports" }]}
+      fields={[{ name: "enabled", type: "switch", label: m.let_devices_open_ports_automatically() }]}
       action="?/upnp"
       values={{ enabled: data.upnp }}
-      messages={{ submit: "Enregistrer", loading: "Mise à jour d'UPnP", success: "UPnP mis à jour." }}
+      messages={{ submit: m.save(), loading: m.updating_upnp(), success: m.upnp_updated() }}
     />
   </Card.Content>
 </Card.Root>
 
-<ResponsiveSheet bind:open={editing} title="Modifier la règle" wide>
+<ResponsiveSheet bind:open={editing} title={m.edit_the_rule()} wide>
   {#if edited}
     <Form
       fields={ruleFields}
@@ -209,7 +210,7 @@
         sourcePrefix: edited.SourcePrefix,
         enabled: edited.Enable,
       }}
-      messages={{ submit: "Enregistrer", loading: "Modification de la règle", success: "Règle modifiée." }}
+      messages={{ submit: m.save(), loading: m.updating_the_rule(), success: m.rule_updated() }}
       onsuccess={() => {
         editing = false;
       }}
@@ -217,12 +218,12 @@
   {/if}
 </ResponsiveSheet>
 
-<ResponsiveSheet bind:open={settingDmz} title="Hôte DMZ">
+<ResponsiveSheet bind:open={settingDmz} title={m.dmz_host()}>
   <Form
     fields={dmzFields}
     action="?/setDmz"
     values={{ destinationIPAddress: data.dmz?.DestinationIPAddress ?? "" }}
-    messages={{ submit: "Enregistrer", loading: "Mise à jour de la DMZ", success: "DMZ mise à jour." }}
+    messages={{ submit: m.save(), loading: m.updating_the_dmz(), success: m.dmz_updated() }}
     onsuccess={() => {
       settingDmz = false;
     }}

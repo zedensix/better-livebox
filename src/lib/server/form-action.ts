@@ -1,4 +1,5 @@
 import { fail } from "@sveltejs/kit";
+import * as m from "#lib/paraglide/messages.js";
 import { OperationError, operations } from "#lib/server/operations.ts";
 
 // Runs a registry operation from a form post, so the pages validate and act exactly like the API.
@@ -13,10 +14,10 @@ export async function runOperation(
 	}: { booleans?: string[]; values?: Record<string, unknown> } = {},
 ) {
 	if (!locals.user) {
-		return fail(401, { error: "Votre session a expiré : reconnectez-vous." });
+		return fail(401, { error: m.your_session_has_expired_sign_in_again() });
 	}
 	if (!locals.api) {
-		return fail(502, { error: "La Livebox ne répond pas." });
+		return fail(502, { error: m.the_livebox_doesnt_answer() });
 	}
 	const operation = operations.find((candidate) => candidate.name === name);
 	if (!operation) throw new Error(`Unknown operation ${name}`);
@@ -40,7 +41,7 @@ export async function runOperation(
 		return { result: await operation.run(locals.api, parsed.data as never) };
 	} catch (error) {
 		return fail(error instanceof OperationError ? error.status : 502, {
-			error: error instanceof Error ? error.message : "La Livebox a refusé.",
+			error: error instanceof Error ? error.message : m.the_livebox_refused(),
 		});
 	}
 }

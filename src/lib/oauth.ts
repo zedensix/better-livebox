@@ -1,3 +1,4 @@
+import * as m from "#lib/paraglide/messages.js";
 export const SCOPES = ["livebox:read", "livebox:write"] as const;
 export type Scope = (typeof SCOPES)[number];
 export const MCP_PATH = "/mcp";
@@ -80,7 +81,7 @@ export function readClientDocument(
 	const document =
 		raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
 	if (document.client_id !== clientId) {
-		return "Le document de l'application ne porte pas son propre identifiant.";
+		return m.the_applications_document_doesnt_carry_its_own();
 	}
 	const redirectUris = Array.isArray(document.redirect_uris)
 		? document.redirect_uris.filter(
@@ -88,7 +89,7 @@ export function readClientDocument(
 			)
 		: [];
 	if (redirectUris.length === 0) {
-		return "L'application ne déclare aucune adresse de retour.";
+		return m.the_application_declares_no_redirect_address();
 	}
 	const name =
 		typeof document.client_name === "string" && document.client_name.trim()
@@ -117,26 +118,26 @@ export function readAuthorize(
 	resource: string,
 ): AuthorizeRequest | string {
 	if (params.get("response_type") !== "code") {
-		return "Seul le type de réponse « code » est accepté.";
+		return m.only_the_code_response_type_is_accepted();
 	}
 	if (params.get("code_challenge_method") !== "S256") {
-		return "PKCE en S256 est obligatoire.";
+		return m.pkce_with_s256_is_required();
 	}
 	const challenge = params.get("code_challenge") ?? "";
 	if (!CHALLENGE.test(challenge)) {
-		return "Le défi PKCE est invalide.";
+		return m.the_pkce_challenge_is_invalid();
 	}
 	const asked = params.get("resource");
 	if (asked && asked !== resource) {
-		return "Cette application demande l'accès à un autre service.";
+		return m.this_application_asks_for_access_to_another();
 	}
 	const clientId = params.get("client_id") ?? "";
 	if (!clientUrl(clientId)) {
-		return "L'identifiant de l'application doit être une adresse https.";
+		return m.the_applications_id_must_be_an_https();
 	}
 	const redirectUri = params.get("redirect_uri") ?? "";
 	if (!URL.canParse(redirectUri)) {
-		return "L'adresse de retour est invalide.";
+		return m.the_redirect_address_is_invalid();
 	}
 	return { clientId, redirectUri, challenge, state: params.get("state") ?? "" };
 }

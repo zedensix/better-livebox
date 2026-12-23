@@ -2,6 +2,7 @@ import { fail, redirect } from "@sveltejs/kit";
 import { APIError } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import * as m from "#lib/paraglide/messages.js";
 import { brokenPasswordRules } from "#lib/password.ts";
 import { getAuth } from "#lib/server/auth/auth.ts";
 import {
@@ -27,13 +28,13 @@ import {
 import { parseForm } from "#lib/server/validation.ts";
 
 const codeAttempts = new RateLimiter(10, 60 * 60_000);
-const alreadySetUp = "Ce serveur a déjà un compte. Connectez-vous.";
+const alreadySetUp = () => m.this_server_already_has_an_account_sign();
 
 const codeSchema = z.object({
 	code: z
 		.string()
 		.trim()
-		.regex(/^\d{3}[- ]?\d{3}$/, "Saisissez le code à 6 chiffres.")
+		.regex(/^\d{3}[- ]?\d{3}$/, { error: () => m.enter_the_6_digit_code() })
 		.transform((code) => code.replace(/[- ]/, "")),
 });
 
@@ -43,14 +44,18 @@ const accountSchema = z
 			.string()
 			.trim()
 			.toLowerCase()
-			.pipe(z.email("Saisissez un e-mail valide.")),
-		name: z.string().trim().min(1, "Saisissez votre nom.").max(80),
+			.pipe(z.email({ error: () => m.enter_a_valid_email() })),
+		name: z
+			.string()
+			.trim()
+			.min(1, { error: () => m.enter_your_name() })
+			.max(80),
 		password: z.string(),
 		confirmPassword: z.string(),
 		liveboxUrl: z
 			.url({
 				protocol: /^https?$/,
-				error: "Saisissez l'adresse de la Livebox.",
+				error: () => m.enter_the_liveboxs_address(),
 			})
 			.optional(),
 		liveboxPassword: z.string().optional(),
@@ -63,7 +68,7 @@ const accountSchema = z
 			context.addIssue({
 				code: "custom",
 				path: ["confirmPassword"],
-				message: "Les mots de passe ne correspondent pas.",
+				message: m.the_passwords_dont_match(),
 			});
 		}
 	});
@@ -76,7 +81,7 @@ export const load = ({ cookies }) => ({
 
 export const actions = {
 	newCode: () => {
-		if (!setupNeeded()) return fail(400, { error: alreadySetUp });
+		if (!setupNeeded()) return fail(400, { error: alreadySetUp() });
 		try {
 			issueSetupCode();
 			return { sent: true };
@@ -85,18 +90,18 @@ export const actions = {
 		}
 	},
 	verify: async ({ cookies, getClientAddress, request, url }) => {
-		if (!setupNeeded()) return fail(400, { error: alreadySetUp });
+		if (!setupNeeded()) return fail(400, { error: alreadySetUp() });
 		const parsed = parseForm(codeSchema, await request.formData());
 		if (!parsed.success) return fail(400, { errors: parsed.errors });
 		const client = getClientAddress();
 		if (codeAttempts.blocked(client)) {
-			return fail(429, { error: "Trop d'essais. Attendez une heure." });
+			return fail(429, { error: m.too_many_tries_wait_an_hour() });
 		}
 		codeAttempts.hit(client);
 		if (!verifySetupCode(parsed.data.code)) {
 			return fail(400, {
 				errors: {
-					code: ["Ce code est faux ou a expiré. Affichez-en un nouveau."],
+					code: [m.setup_code_wrong()],
 				},
 			});
 		}
@@ -104,9 +109,9 @@ export const actions = {
 		return { verified: true };
 	},
 	create: async ({ cookies, request }) => {
-		if (!setupNeeded()) return fail(400, { error: alreadySetUp });
+		if (!setupNeeded()) return fail(400, { error: alreadySetUp() });
 		if (!hasSetupTicket(cookies))
-			return fail(400, { error: "Saisissez d'abord le code." });
+			return fail(400, { error: m.enter_the_code_first() });
 		const parsed = parseForm(accountSchema, await request.formData());
 		if (!parsed.success) return fail(400, { errors: parsed.errors });
 		const { email, name, password, liveboxUrl, liveboxPassword } = parsed.data;
@@ -115,7 +120,7 @@ export const actions = {
 			if (!liveboxPassword) {
 				return fail(400, {
 					errors: {
-						liveboxPassword: ["Saisissez le mot de passe de la Livebox."],
+						liveboxPassword: [m.enter_the_liveboxs_password()],
 					},
 				});
 			}
@@ -139,7 +144,7 @@ export const actions = {
 		} catch (error) {
 			if (error instanceof APIError) {
 				return fail(400, {
-					error: error.body?.message ?? "Impossible de créer le compte.",
+					error: error.body?.message ?? m.couldnt_create_the_account(),
 				});
 			}
 			throw error;

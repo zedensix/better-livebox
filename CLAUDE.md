@@ -6,6 +6,7 @@
 - Page titles, back links and header actions go through `setPageTitle` from `@zedensix/ui/page-title`. Phones get the bottom tab bar, desktop the sidebar; both read the destinations in `#lib/nav.ts`.
 - Every Livebox capability the API or MCP exposes is one entry in the operation registry (`#lib/server/operations.ts`): it generates the REST routes under `/api/v1`, the OpenAPI spec and the MCP tools. Pages that change the router run the same operations through `runOperation`, so validation and behaviour stay identical everywhere.
 - The database schema lives in one Drizzle schema (better-auth's tables included). A schema change is a new migration from `bun run db:generate`, committed with it; committed migrations are never edited. The server applies pending ones from `init` at boot.
+- Text people read is a Paraglide message in `messages/`, English and French, called when it is shown (a getter or a function at module level): a message read at import freezes the server in one language.
 - Kit 3: imports use `#lib/...` with an extension, env vars are declared in `src/env.ts` and read from `$app/env/private`.
 
 ## Gates

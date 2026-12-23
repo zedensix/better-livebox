@@ -1,13 +1,19 @@
-export function formatBytes(bytes: number, decimals = 2): string {
-	if (bytes === 0) return "0 Bytes";
-
-	const k = 1024;
-	const dm = Math.max(decimals, 0);
-	const sizes = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
-
-	const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-	return `${Number.parseFloat((bytes / k ** i).toFixed(dm))} ${sizes[i]}`;
+import * as m from "#lib/paraglide/messages.js";
+import { getLocale } from "#lib/paraglide/runtime.js";
+/** Livebox memory figures are in kilobytes. */
+export function formatKilobytes(kilobytes: number): string {
+	const units = ["kilobyte", "megabyte", "gigabyte"];
+	let value = kilobytes;
+	let unit = 0;
+	while (value >= 1024 && unit < units.length - 1) {
+		value /= 1024;
+		unit += 1;
+	}
+	return value.toLocaleString(getLocale(), {
+		style: "unit",
+		unit: units[unit],
+		maximumFractionDigits: 1,
+	});
 }
 
 export function formatUptime(seconds: number): string {
@@ -20,7 +26,7 @@ export function formatUptime(seconds: number): string {
 	secs -= minutes * 60;
 
 	const parts = [];
-	if (days > 0) parts.push(`${days}j`);
+	if (days > 0) parts.push(m.uptime_days({ days }));
 	if (hours > 0) parts.push(`${hours}h`);
 	if (minutes > 0) parts.push(`${minutes}m`);
 	if (secs > 0 || parts.length === 0) parts.push(`${secs}s`);

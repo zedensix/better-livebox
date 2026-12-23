@@ -1,4 +1,5 @@
 <script lang="ts">
+  import * as m from "#lib/paraglide/messages.js";
   import type { Device } from "#lib/server/api/types.ts";
   import { cn } from "@zedensix/ui/utils";
   import {
@@ -55,24 +56,23 @@
     <Tooltip.Content>
       {#if device.Active}
         {#if device.InterfaceName && device.InterfaceName.toLowerCase().startsWith("eth")}
-          Connecté via Ethernet
+          {m.connected_over_ethernet()}
         {:else if device.AvgSignalStrengthByChain > -50}
-          Connecté (Signal excellent : {device.AvgSignalStrengthByChain}
-          dBm)
+          {m.connected_signal_excellent({ signal: device.AvgSignalStrengthByChain })}
           {#if device.OperatingFrequencyBand}
             <span class="text-center text-xs font-medium">
               - {device.OperatingFrequencyBand}
             </span>
           {/if}
         {:else if device.AvgSignalStrengthByChain > -70}
-          Connecté (Signal moyen : {device.AvgSignalStrengthByChain} dBm)
+          {m.connected_signal_fair({ signal: device.AvgSignalStrengthByChain })}
           {#if device.OperatingFrequencyBand}
             <span class="text-center text-xs font-medium">
               - {device.OperatingFrequencyBand}
             </span>
           {/if}
         {:else}
-          Connecté (Signal faible : {device.AvgSignalStrengthByChain} dBm)
+          {m.connected_signal_weak({ signal: device.AvgSignalStrengthByChain })}
           {#if device.OperatingFrequencyBand}
             <span class="text-center text-xs font-medium">
               - {device.OperatingFrequencyBand}
@@ -80,7 +80,7 @@
           {/if}
         {/if}
       {:else}
-        Déconnecté
+        {m.disconnected()}
       {/if}
     </Tooltip.Content>
   </Tooltip.Root>
