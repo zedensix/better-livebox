@@ -11,13 +11,14 @@ sign-in methods, the Livebox's password) is set from the interface.
 | `ADMIN_PASSWORD`  | none                             | The Livebox's admin password. Overrides the one entered in the interface.                                                |
 | `DATA_PATH`       | `data/better-livebox.sqlite`     | The SQLite file. The Docker image keeps it in the `/data` volume.                                                        |
 | `HOST`            | `0.0.0.0`                        | The address to listen on.                                                                                                |
-| `PORT`            | `3000`                           | The port to listen on. With the provided Compose file, the port published on your machine.                               |
+| `PORT`            | `3000`                           | The port to listen on.                                                                                                   |
 | `BODY_SIZE_LIMIT` | `512K`, `2M` in the Docker image | The largest request accepted. The speed test sends 1 MB at a time.                                                       |
 
 ## With Docker Compose
 
-Copy `.example.env` to `.env`: the provided Compose file reads `AUTH_SECRET`,
-`ORIGIN`, `PORT`, `LIVEBOX_URL` and `ADMIN_PASSWORD` from it.
+Add them under `environment` in your `compose.yaml`, then run
+`docker compose up -d` again. To use another port, change the first number in
+`ports` (`8080:3000`) and the port in `ORIGIN`.
 
 ## About AUTH_SECRET
 

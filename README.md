@@ -57,17 +57,33 @@ fast, at home on a phone, and open to your scripts and AI assistants.
 
 ## Run it
 
+Create a `compose.yaml`:
+
+```yaml
+services:
+  app:
+    image: zedensix/better-livebox:latest
+    restart: unless-stopped
+    ports:
+      - 3000:3000
+    environment:
+      AUTH_SECRET: paste-your-secret-here
+      ORIGIN: http://192.168.1.20:3000
+    volumes:
+      - data:/data
+
+volumes:
+  data:
+```
+
 ```bash
-git clone https://github.com/zedensix/better-livebox.git
-cd better-livebox
-cp .example.env .env   # then set AUTH_SECRET and ORIGIN
 docker compose up -d
 docker compose logs app
 ```
 
 `AUTH_SECRET` comes from `openssl rand -base64 32`, and `ORIGIN` is the address
-you will open, like `http://192.168.1.20:3000`. The log prints a
-6-digit setup code: enter it, create your account, and give the Livebox's admin
+you will open, with your machine's own IP. The log prints a 6-digit setup code:
+enter it, create your account, and give the Livebox's admin
 password. [Getting started](docs/getting-started.md) goes through it step by
 step, and [Deployment](docs/deployment.md) covers HTTPS, backups and running
 without Docker.

@@ -5,8 +5,8 @@ so run it at home rather than on a rented server.
 
 ## Docker
 
-The [getting started](getting-started.md) guide uses the Compose file of the
-repo. The container runs as an unprivileged user, applies database migrations
+The [getting started](getting-started.md) guide has the Compose file. The
+container runs as an unprivileged user, applies database migrations
 when it starts, and answers on `/healthz` for health checks.
 
 ## Without Docker
@@ -48,7 +48,8 @@ docker compose up -d
 ```
 
 `latest` is the last release, `canary` the last change merged. To run your own
-changes instead, build the image with `docker compose up -d --build`.
+changes instead, clone the repo, copy `.example.env` to `.env`, fill it in, and
+run `docker compose up -d --build`.
 
 ## Backups
 
